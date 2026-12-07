@@ -6,11 +6,6 @@ class DashboardHeader extends StatelessWidget {
 
   const DashboardHeader({super.key, required this.user});
 
-  String _getRoleName(String role) {
-    // Bisa diperluas jika ada banyak role
-    return 'Inspektor';
-  }
-
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -52,7 +47,10 @@ class DashboardHeader extends StatelessWidget {
               borderRadius: BorderRadius.circular(20),
             ),
             child: Text(
-              _getRoleName(user?.role ?? ''),
+              [
+                user?.roleLabel ?? 'Inspektor',
+                user?.perusahaan?.namaInstansi ?? 'PT Tunas Siak Anugrah',
+              ].join(' • '),
               style: const TextStyle(
                 fontSize: 13,
                 color: Colors.white,

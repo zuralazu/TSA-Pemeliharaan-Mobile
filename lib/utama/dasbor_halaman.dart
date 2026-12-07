@@ -9,6 +9,9 @@ import 'package:tunassiakanugrah/model/ringkasan.dart';
 import 'package:tunassiakanugrah/config/env.dart';
 import 'package:tunassiakanugrah/pemeliharaan/modul_halaman.dart';
 import 'package:tunassiakanugrah/pemeliharaan/qr_code.dart';
+import 'package:tunassiakanugrah/supervisor/barang_form_page.dart';
+import 'package:tunassiakanugrah/supervisor/inspektor_page.dart';
+import 'package:tunassiakanugrah/supervisor/laporan_page.dart';
 import 'package:tunassiakanugrah/utama/inventory_page.dart';
 import 'package:tunassiakanugrah/utama/kelola_akun_page.dart';
 import 'package:tunassiakanugrah/utama/shop_webview_halaman.dart';
@@ -37,6 +40,9 @@ class _DasborHalamanState extends State<DasborHalaman> {
   bool _adaNotifBaru = false;
   List<String> _jenisAlat = [];
 
+  /// Supervisor umum mengelola perusahaan; inspektor melakukan inspeksi.
+  bool get _supervisorUmum => _currentUser?.isSupervisorUmum ?? false;
+
   @override
   void initState() {
     super.initState();
@@ -61,7 +67,9 @@ class _DasborHalamanState extends State<DasborHalaman> {
       });
     } else {
       Navigator.pushReplacement(
-          context, MaterialPageRoute(builder: (_) => LoginPage()));
+        context,
+        MaterialPageRoute(builder: (_) => LoginPage()),
+      );
     }
   }
 
@@ -75,7 +83,9 @@ class _DasborHalamanState extends State<DasborHalaman> {
 
       if (token == null) {
         Navigator.pushReplacement(
-            context, MaterialPageRoute(builder: (_) => LoginPage()));
+          context,
+          MaterialPageRoute(builder: (_) => LoginPage()),
+        );
         return;
       }
 
@@ -219,16 +229,24 @@ class _DasborHalamanState extends State<DasborHalaman> {
         child: DropdownButton<String>(
           value: _dropdownTerpilih,
           isExpanded: true,
-          hint: Text('Pilih Jenis Alat',
-              style: TextStyle(color: Colors.grey[600])),
-          icon: Icon(Icons.keyboard_arrow_down_rounded,
-              color: Colors.blue.shade600),
+          hint: Text(
+            'Pilih Jenis Alat',
+            style: TextStyle(color: Colors.grey[600]),
+          ),
+          icon: Icon(
+            Icons.keyboard_arrow_down_rounded,
+            color: Colors.blue.shade600,
+          ),
           items: _jenisAlat.map((value) {
             return DropdownMenuItem(
               value: value,
-              child: Text(value,
-                  style: TextStyle(
-                      fontWeight: FontWeight.w600, color: Colors.grey[800])),
+              child: Text(
+                value,
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: Colors.grey[800],
+                ),
+              ),
             );
           }).toList(),
           onChanged: (value) => setState(() => _dropdownTerpilih = value),
@@ -275,32 +293,43 @@ class _DasborHalamanState extends State<DasborHalaman> {
                   const SizedBox(height: 20),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: [
-                      QuickActionButton(
-                        icon: Icons.shopping_bag_outlined,
-                        label: 'Shop',
-                        color: Colors.blueGrey,
-                        onPressed: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                              builder: (_) => const ShopWebViewHalaman()),
-                        ),
-                      ),
-                      QuickActionButton(
-                        icon: Icons.menu_book_rounded,
-                        label: 'Modul',
-                        color: Colors.teal,
-                        onPressed: () => Navigator.push(context,
-                            MaterialPageRoute(builder: (_) => ModulHalaman())),
-                      ),
-                      QuickActionButton(
-                        icon: Icons.qr_code_scanner_rounded,
-                        label: 'Scan QR',
-                        color: Colors.indigo,
-                        onPressed: () => Navigator.push(context,
-                            MaterialPageRoute(builder: (_) => QrCodeHalaman())),
-                      ),
-                    ],
+                    children: _supervisorUmum
+                        ? _aksiSupervisorUmum()
+                        : [
+                            QuickActionButton(
+                              icon: Icons.shopping_bag_outlined,
+                              label: 'Shop',
+                              color: Colors.blueGrey,
+                              onPressed: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const ShopWebViewHalaman(),
+                                ),
+                              ),
+                            ),
+                            QuickActionButton(
+                              icon: Icons.menu_book_rounded,
+                              label: 'Modul',
+                              color: Colors.teal,
+                              onPressed: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => ModulHalaman(),
+                                ),
+                              ),
+                            ),
+                            QuickActionButton(
+                              icon: Icons.qr_code_scanner_rounded,
+                              label: 'Scan QR',
+                              color: Colors.indigo,
+                              onPressed: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => QrCodeHalaman(),
+                                ),
+                              ),
+                            ),
+                          ],
                   ),
                   const SizedBox(height: 30),
 
@@ -336,6 +365,33 @@ class _DasborHalamanState extends State<DasborHalaman> {
     );
   }
 
+  List<Widget> _aksiSupervisorUmum() => [
+    QuickActionButton(
+      icon: Icons.add_box_outlined,
+      label: 'Tambah Barang',
+      color: Colors.indigo,
+      onPressed: () async {
+        final berubah = await Navigator.push<bool>(
+          context,
+          MaterialPageRoute(builder: (_) => const BarangFormPage()),
+        );
+        if (berubah == true) await _fetchRingkasanData();
+      },
+    ),
+    QuickActionButton(
+      icon: Icons.assignment_turned_in_outlined,
+      label: 'Laporan',
+      color: Colors.teal,
+      onPressed: () => setState(() => _indeksTerpilih = 2),
+    ),
+    QuickActionButton(
+      icon: Icons.engineering_outlined,
+      label: 'Inspektor',
+      color: Colors.blueGrey,
+      onPressed: () => setState(() => _indeksTerpilih = 3),
+    ),
+  ];
+
   // ── Build ─────────────────────────────────────────────────────────────────
 
   @override
@@ -352,9 +408,12 @@ class _DasborHalamanState extends State<DasborHalaman> {
 
     return Scaffold(
       backgroundColor: Colors.grey[50],
-      appBar: _indeksTerpilih == 4 || _indeksTerpilih == 1
-          ? null
-          : _buildAppBar(),
+      // Halaman selain Beranda punya AppBar sendiri.
+      appBar:
+          _indeksTerpilih == 0 ||
+              (!_supervisorUmum && _indeksTerpilih != 1 && _indeksTerpilih != 4)
+          ? _buildAppBar()
+          : null,
       body: _buildBody(),
       bottomNavigationBar: _buildBottomNavBar(),
     );
@@ -383,8 +442,11 @@ class _DasborHalamanState extends State<DasborHalaman> {
                 borderRadius: BorderRadius.circular(12),
               ),
               child: IconButton(
-                icon: Icon(Icons.notifications_outlined,
-                    color: Colors.blue.shade800, size: 26),
+                icon: Icon(
+                  Icons.notifications_outlined,
+                  color: Colors.blue.shade800,
+                  size: 26,
+                ),
                 onPressed: () {
                   Navigator.pushNamed(context, '/notifikasi').then((_) {
                     setState(() => _adaNotifBaru = false);
@@ -418,6 +480,10 @@ class _DasborHalamanState extends State<DasborHalaman> {
         return _buildHalamanBeranda();
       case 1:
         return InventoryPage();
+      case 2 when _supervisorUmum:
+        return const LaporanPage();
+      case 3 when _supervisorUmum:
+        return const InspektorPage();
       case 4:
         return KelolaAkunPage();
       default:
@@ -437,23 +503,46 @@ class _DasborHalamanState extends State<DasborHalaman> {
         ],
       ),
       child: BottomNavigationBar(
-        items: const <BottomNavigationBarItem>[
-          BottomNavigationBarItem(
-              icon: Icon(Icons.home_rounded), label: 'Beranda'),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.inventory_2_rounded), label: 'Inventory'),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.qr_code_scanner_rounded), label: 'Scan'),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.apps_rounded), label: 'Modul'),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.person_rounded), label: 'Profil'),
+        items: <BottomNavigationBarItem>[
+          const BottomNavigationBarItem(
+            icon: Icon(Icons.home_rounded),
+            label: 'Beranda',
+          ),
+          const BottomNavigationBarItem(
+            icon: Icon(Icons.inventory_2_rounded),
+            label: 'Inventory',
+          ),
+          if (_supervisorUmum) ...const [
+            BottomNavigationBarItem(
+              icon: Icon(Icons.assignment_rounded),
+              label: 'Laporan',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.engineering_rounded),
+              label: 'Inspektor',
+            ),
+          ] else ...const [
+            BottomNavigationBarItem(
+              icon: Icon(Icons.qr_code_scanner_rounded),
+              label: 'Scan',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.apps_rounded),
+              label: 'Modul',
+            ),
+          ],
+          const BottomNavigationBarItem(
+            icon: Icon(Icons.person_rounded),
+            label: 'Profil',
+          ),
         ],
         currentIndex: _indeksTerpilih,
         selectedItemColor: Colors.blue.shade700,
         unselectedItemColor: Colors.grey.shade400,
-        selectedLabelStyle:
-            const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
+        selectedLabelStyle: const TextStyle(
+          fontWeight: FontWeight.w600,
+          fontSize: 12,
+        ),
         unselectedLabelStyle: const TextStyle(fontSize: 11),
         type: BottomNavigationBarType.fixed,
         backgroundColor: Colors.white,
@@ -464,7 +553,9 @@ class _DasborHalamanState extends State<DasborHalaman> {
   }
 
   Future<void> _onNavTap(int index) async {
-    if (index == 2) {
+    if (_supervisorUmum) {
+      setState(() => _indeksTerpilih = index);
+    } else if (index == 2) {
       final result = await Navigator.push(
         context,
         MaterialPageRoute(builder: (_) => QrCodeHalaman()),
@@ -475,7 +566,9 @@ class _DasborHalamanState extends State<DasborHalaman> {
       }
     } else if (index == 3) {
       Navigator.push(
-          context, MaterialPageRoute(builder: (_) => ModulHalaman()));
+        context,
+        MaterialPageRoute(builder: (_) => ModulHalaman()),
+      );
     } else {
       setState(() => _indeksTerpilih = index);
     }

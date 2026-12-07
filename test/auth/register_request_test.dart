@@ -41,14 +41,13 @@ void main() {
       'email': 'admin@acme.test',
       'password': 'secure-pass-123',
       'password_confirmation': 'secure-pass-123',
-      'role': 'supervisor_umum',
-      'company_name': 'Acme Fire Safety',
-      'company_phone': '+6281234567890',
-      'company_address': 'Jl. Merdeka 10',
-      'contact_name': 'Ayu',
+      'nama_instansi': 'Acme Fire Safety',
+      'no_hp': '+6281234567890',
+      'lokasi_instansi': 'Jl. Merdeka 10',
+      'nama_kontak': 'Ayu',
     });
     expect(request.files, hasLength(1));
-    expect(request.files.single.field, 'logo');
+    expect(request.files.single.field, 'foto_instansi');
     expect(request.files.single.filename, 'logo.png');
   });
 }

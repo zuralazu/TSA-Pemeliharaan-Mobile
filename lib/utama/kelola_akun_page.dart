@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'dart:convert';
 import 'package:tunassiakanugrah/utama/ubah_akun_page.dart';
+import 'package:tunassiakanugrah/core/session.dart';
+import 'package:tunassiakanugrah/model/user.dart';
+import 'package:tunassiakanugrah/supervisor/perusahaan_page.dart';
 import 'package:tunassiakanugrah/utama/informasi_perusahaan_page.dart';
 
 class KelolaAkunPage extends StatefulWidget {
@@ -14,6 +16,7 @@ class KelolaAkunPage extends StatefulWidget {
 class _KelolaAkunPageState extends State<KelolaAkunPage> {
   String _username = '';
   String _email = '';
+  User? _user;
 
   @override
   void initState() {
@@ -22,13 +25,12 @@ class _KelolaAkunPageState extends State<KelolaAkunPage> {
   }
 
   Future<void> _loadUserData() async {
-    SharedPreferences prefs = await SharedPreferences.getInstance();
-    final userData = prefs.getString('user_data');
-    if (userData != null) {
-      final decoded = json.decode(userData);
+    final user = await Session.user();
+    if (user != null && mounted) {
       setState(() {
-        _username = decoded['username'] ?? '';
-        _email = decoded['email'] ?? '';
+        _user = user;
+        _username = user.username;
+        _email = user.email;
       });
     }
   }
@@ -195,12 +197,21 @@ class _KelolaAkunPageState extends State<KelolaAkunPage> {
                     icon: Icons.business_outlined,
                     iconColor: Colors.orange,
                     title: 'Tentang Perusahaan',
-                    subtitle: 'Informasi PT Tunas Siak Anugrah',
+                    subtitle: _user?.perusahaan == null
+                        ? 'Informasi PT Tunas Siak Anugrah'
+                        : _user!.isSupervisorUmum
+                            ? 'Lihat & ubah identitas perusahaan'
+                            : 'Informasi ${_user!.perusahaan!.namaInstansi ?? 'perusahaan'}',
                     onTap: () {
                       Navigator.push(
                         context,
-                        MaterialPageRoute(builder: (context) => const InformasiPerusahaanPage()),
-                      );
+                        MaterialPageRoute(
+                          // Perusahaan pelanggan memakai datanya sendiri; inspektor TSA melihat profil PT TSA.
+                          builder: (context) => _user?.perusahaan == null
+                              ? const InformasiPerusahaanPage()
+                              : const PerusahaanPage(),
+                        ),
+                      ).then((_) => _loadUserData());
                     },
                   ),
 

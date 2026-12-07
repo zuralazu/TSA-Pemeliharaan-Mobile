@@ -1,5 +1,6 @@
 import 'package:http/http.dart' as http;
 
+/// Registrasi perusahaan baru (akun supervisor umum) ke `POST /api/register`.
 Future<http.MultipartRequest> buildCompanyRegistrationRequest({
   required Uri uri,
   required String username,
@@ -19,13 +20,12 @@ Future<http.MultipartRequest> buildCompanyRegistrationRequest({
       'email': email,
       'password': password,
       'password_confirmation': passwordConfirmation,
-      'role': 'supervisor_umum',
-      'company_name': companyName,
-      'company_phone': companyPhone,
-      'company_address': companyAddress,
-      'contact_name': contactName,
+      'nama_instansi': companyName,
+      'no_hp': companyPhone,
+      'lokasi_instansi': companyAddress,
+      'nama_kontak': contactName,
     })
-    ..files.add(await http.MultipartFile.fromPath('logo', logoPath));
+    ..files.add(await http.MultipartFile.fromPath('foto_instansi', logoPath));
 
   return request;
 }

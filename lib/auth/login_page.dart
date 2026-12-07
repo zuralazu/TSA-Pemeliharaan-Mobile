@@ -3,7 +3,8 @@ import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:tunassiakanugrah/utama/dasbor_halaman.dart';
 import 'package:tunassiakanugrah/model/user.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tunassiakanugrah/core/session.dart';
+import 'package:tunassiakanugrah/core/validators.dart';
 import 'package:tunassiakanugrah/config/env.dart';
 
 class LoginPage extends StatefulWidget {
@@ -20,18 +21,7 @@ class _LoginPageState extends State<LoginPage> {
   bool _isLoading = false;
   bool _obscurePassword = true;
 
-  String? _validateUsername(String? value) {
-    if (value == null || value.trim().isEmpty) {
-      return 'Username tidak boleh kosong';
-    }
-    if (value.trim().length < 3) {
-      return 'Username minimal 3 karakter';
-    }
-    if (!RegExp(r'^[a-zA-Z0-9_]+$').hasMatch(value.trim())) {
-      return 'Username hanya boleh mengandung huruf, angka, dan underscore';
-    }
-    return null;
-  }
+  String? _validateUsername(String? value) => validasiUsername(value);
 
   String? _validatePassword(String? value) {
     if (value == null || value.isEmpty) {
@@ -79,17 +69,7 @@ class _LoginPageState extends State<LoginPage> {
         final userJson = Map<String, dynamic>.from(responseData['user']);
         userJson['access_token'] = responseData['access_token'];
 
-        User user = User.fromJson(userJson);
-
-        SharedPreferences prefs = await SharedPreferences.getInstance();
-        await prefs.setString('user_data', jsonEncode(user.toJson()));
-        await prefs.setString('access_token', user.accessToken ?? '');
-
-        // Simpan timestamp login saat ini
-        await prefs.setInt(
-          'login_timestamp',
-          DateTime.now().millisecondsSinceEpoch,
-        );
+        await Session.save(User.fromJson(userJson));
 
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:tunassiakanugrah/core/validators.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
@@ -655,7 +656,7 @@ class _RegisterPageState extends State<RegisterPage> {
           controller: _username,
           label: 'Username Supervisor',
           icon: Icons.account_circle_outlined,
-          validator: _required,
+          validator: validasiUsername,
         ),
         const SizedBox(height: 12),
         _field(
