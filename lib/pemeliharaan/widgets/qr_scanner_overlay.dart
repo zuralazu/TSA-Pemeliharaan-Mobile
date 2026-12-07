@@ -5,6 +5,7 @@ class QrScannerOverlay extends StatelessWidget {
   final bool isFlashOn;
   final VoidCallback onToggleFlash;
   final VoidCallback onSwitchCamera;
+  final VoidCallback onPickGallery;
 
   const QrScannerOverlay({
     super.key,
@@ -12,6 +13,7 @@ class QrScannerOverlay extends StatelessWidget {
     required this.isFlashOn,
     required this.onToggleFlash,
     required this.onSwitchCamera,
+    required this.onPickGallery,
   });
 
   @override
@@ -89,6 +91,21 @@ class QrScannerOverlay extends StatelessWidget {
                 style: TextStyle(color: Colors.white)),
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.teal,
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10)),
+            ),
+          ),
+          const SizedBox(height: 10),
+
+          // ── Tombol Scan dari Galeri ────────────────────────────────────────
+          ElevatedButton.icon(
+            onPressed: onPickGallery,
+            icon: const Icon(Icons.photo_library_outlined, color: Colors.white),
+            label: const Text('Scan dari Galeri',
+                style: TextStyle(color: Colors.white)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.indigo,
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10)),

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:http/http.dart' as http;
+import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tunassiakanugrah/config/env.dart';
 import 'package:tunassiakanugrah/pemeliharaan/widgets/preview_barang_dialog.dart';
@@ -66,6 +67,16 @@ class _QrCodeHalamanState extends State<QrCodeHalaman>
       }
     }
     return raw.trim();
+  }
+
+  /// Baca QR dari foto di galeri; hasilnya masuk ke [_onDetect] seperti scan kamera.
+  Future<void> _scanDariGaleri() async {
+    final foto = await ImagePicker().pickImage(source: ImageSource.gallery);
+    if (foto == null || !mounted) return;
+    final ketemu = await _scannerController.analyzeImage(foto.path);
+    if (!ketemu && mounted) {
+      await InfoDialog.showError(context, 'Tidak ada QR code yang terbaca di gambar ini.');
+    }
   }
 
   // ── Scan handler ──────────────────────────────────────────────────────────
@@ -196,6 +207,7 @@ class _QrCodeHalamanState extends State<QrCodeHalaman>
             isFlashOn: _isFlashOn,
             onToggleFlash: _toggleFlash,
             onSwitchCamera: () => _scannerController.switchCamera(),
+            onPickGallery: _scanDariGaleri,
           ),
         ],
       ),
