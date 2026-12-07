@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:tunassiakanugrah/core/theme.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:tunassiakanugrah/core/api.dart';
 import 'package:tunassiakanugrah/supervisor/qr_dialog.dart';
 import 'package:tunassiakanugrah/supervisor/ui.dart';
@@ -137,11 +139,7 @@ class _BarangFormPageState extends State<BarangFormPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.grey[50],
-      appBar: AppBar(
-        title: Text(_ubah ? 'Ubah Barang' : 'Tambah Barang'),
-        backgroundColor: Colors.white,
-      ),
+      appBar: AppBar(title: Text(_ubah ? 'Ubah Barang' : 'Tambah Barang')),
       body: Form(
         key: _formKey,
         child: ListView(
@@ -240,7 +238,7 @@ class _BarangFormPageState extends State<BarangFormPage> {
                 _ubah
                     ? 'Menambah jumlah akan membuat QR untuk unit barunya.'
                     : 'ID barang dan satu QR per unit dibuat otomatis setelah disimpan.',
-                style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                style: TextStyle(color: Warna.teksSekunder, fontSize: 12),
               ),
             ),
             TombolSimpan(

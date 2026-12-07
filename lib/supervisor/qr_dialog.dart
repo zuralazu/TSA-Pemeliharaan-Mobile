@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:tunassiakanugrah/core/theme.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Menampilkan QR barang; tombol "Buka" membuka gambar PNG di browser
@@ -34,7 +36,7 @@ Future<void> tampilkanQr(
           const SizedBox(height: 4),
           Text(
             'Cetak dan tempel QR ini pada alat.',
-            style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+            style: TextStyle(color: Warna.teksSekunder, fontSize: 12),
           ),
         ],
       ),
@@ -122,7 +124,7 @@ class _DaftarQrDialogState extends State<_DaftarQrDialog> {
             Text(
               'Geser untuk unit lain. Tempel tiap QR pada unitnya.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+              style: TextStyle(color: Warna.teksSekunder, fontSize: 12),
             ),
           ],
         ),

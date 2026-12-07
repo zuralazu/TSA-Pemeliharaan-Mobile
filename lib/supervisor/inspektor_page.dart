@@ -1,5 +1,8 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:tunassiakanugrah/core/api.dart';
+import 'package:tunassiakanugrah/core/motion.dart';
+import 'package:tunassiakanugrah/core/theme.dart';
 import 'package:tunassiakanugrah/core/validators.dart';
 import 'package:tunassiakanugrah/supervisor/ui.dart';
 
@@ -17,12 +20,14 @@ class _InspektorPageState extends State<InspektorPage> {
   Future<List<dynamic>> _muat() async =>
       (await Api.get('supervisor-umum/inspektor'))['inspectors'] as List;
 
-  void _refresh() => setState(() => _daftar = _muat());
+  void _refresh() => setState(() {
+    _daftar = _muat();
+  });
 
   Future<void> _form([Map<String, dynamic>? inspektor]) async {
     final berubah = await Navigator.push<bool>(
       context,
-      MaterialPageRoute(builder: (_) => _InspektorForm(inspektor: inspektor)),
+      CupertinoPageRoute(builder: (_) => _InspektorForm(inspektor: inspektor)),
     );
     if (berubah == true) _refresh();
   }
@@ -49,80 +54,110 @@ class _InspektorPageState extends State<InspektorPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.grey[50],
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        title: const Text(
-          'Akun Inspektor',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        backgroundColor: Colors.white,
-      ),
+      backgroundColor: Warna.latar,
       floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'tambah-inspektor',
         onPressed: () => _form(),
-        icon: const Icon(Icons.person_add_alt_1),
+        icon: const Icon(CupertinoIcons.person_add),
         label: const Text('Tambah'),
       ),
-      body: RefreshIndicator(
-        onRefresh: () async => _refresh(),
-        child: FutureBuilder<List<dynamic>>(
-          future: _daftar,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState != ConnectionState.done) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            if (snapshot.hasError) {
-              return KeadaanKosong(
-                icon: Icons.cloud_off,
-                pesan: snapshot.error.toString(),
-                onRetry: _refresh,
-              );
-            }
-            final daftar = snapshot.data!;
-            if (daftar.isEmpty) {
-              return const KeadaanKosong(
-                icon: Icons.group_outlined,
-                pesan:
-                    'Belum ada inspektor.\nTambahkan akun agar inspektor bisa login dan melakukan inspeksi.',
-              );
-            }
-            return ListView.separated(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-              itemCount: daftar.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 10),
-              itemBuilder: (context, i) {
-                final insp = daftar[i] as Map<String, dynamic>;
-                return Card(
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    side: BorderSide(color: Colors.grey.shade200),
-                  ),
-                  child: ListTile(
-                    onTap: () => _form(insp),
-                    leading: CircleAvatar(
-                      backgroundColor: Colors.blue.shade50,
-                      child: Icon(
-                        Icons.engineering,
-                        color: Colors.blue.shade700,
-                      ),
+      body: Column(
+        children: [
+          const JudulBesar('Inspektor', sub: 'Akun tim lapangan'),
+          Expanded(
+            child: RefreshIndicator.adaptive(
+              onRefresh: () async => _refresh(),
+              child: FutureBuilder<List<dynamic>>(
+                future: _daftar,
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState != ConnectionState.done)
+                    return const Memuat();
+                  if (snapshot.hasError) {
+                    return KeadaanKosong(
+                      icon: CupertinoIcons.wifi_slash,
+                      pesan: snapshot.error.toString(),
+                      onRetry: _refresh,
+                    );
+                  }
+                  final daftar = snapshot.data!;
+                  if (daftar.isEmpty) {
+                    return const KeadaanKosong(
+                      icon: CupertinoIcons.person_2,
+                      pesan:
+                          'Belum ada inspektor.\nTambahkan akun agar inspektor bisa login dan melakukan inspeksi.',
+                    );
+                  }
+                  return ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(
+                      Ukuran.tepi,
+                      8,
+                      Ukuran.tepi,
+                      110,
                     ),
-                    title: Text(
-                      insp['username'],
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    subtitle: Text('${insp['email']}\n${insp['no_hp'] ?? '-'}'),
-                    isThreeLine: true,
-                    trailing: IconButton(
-                      icon: const Icon(Icons.delete_outline, color: Colors.red),
-                      onPressed: () => _hapus(insp),
-                    ),
-                  ),
-                );
-              },
-            );
-          },
-        ),
+                    itemCount: daftar.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 12),
+                    itemBuilder: (context, i) {
+                      final insp = daftar[i] as Map<String, dynamic>;
+                      final nama = (insp['username'] ?? '?').toString();
+                      return Muncul(
+                        urutan: i,
+                        child: KartuIos(
+                          onTap: () => _form(insp),
+                          padding: const EdgeInsets.all(14),
+                          child: Row(
+                            children: [
+                              CircleAvatar(
+                                radius: 24,
+                                backgroundColor: Warna.lembut(Warna.ungu),
+                                child: Text(
+                                  nama.substring(0, 1).toUpperCase(),
+                                  style: Teks.subjudul.copyWith(
+                                    color: Warna.ungu,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      nama,
+                                      style: Teks.isi.copyWith(
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      insp['email'] ?? '-',
+                                      style: Teks.keterangan,
+                                    ),
+                                    Text(
+                                      insp['no_hp'] ?? '-',
+                                      style: Teks.keterangan,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Tekan(
+                                onTap: () => _hapus(insp),
+                                child: const IkonKotak(
+                                  CupertinoIcons.trash,
+                                  warna: Warna.merah,
+                                  ukuran: 40,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  );
+                },
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -192,10 +227,8 @@ class _InspektorFormState extends State<_InspektorForm> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.grey[50],
       appBar: AppBar(
         title: Text(_ubah ? 'Ubah Inspektor' : 'Tambah Inspektor'),
-        backgroundColor: Colors.white,
       ),
       body: Form(
         key: _formKey,

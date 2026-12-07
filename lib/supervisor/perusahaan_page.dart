@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:tunassiakanugrah/core/theme.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:tunassiakanugrah/core/api.dart';
 import 'package:tunassiakanugrah/core/session.dart';
@@ -27,22 +29,20 @@ class _PerusahaanPageState extends State<PerusahaanPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.grey[50],
-      appBar: AppBar(
-        title: const Text('Tentang Perusahaan'),
-        backgroundColor: Colors.white,
-      ),
+      appBar: AppBar(title: const Text('Tentang Perusahaan')),
       body: FutureBuilder<User>(
         future: _user,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
+            return const Memuat();
           }
           if (snapshot.hasError) {
             return KeadaanKosong(
               icon: Icons.cloud_off,
               pesan: snapshot.error.toString(),
-              onRetry: () => setState(() => _user = _muat()),
+              onRetry: () => setState(() {
+                _user = _muat();
+              }),
             );
           }
           final user = snapshot.data!;
@@ -53,16 +53,12 @@ class _PerusahaanPageState extends State<PerusahaanPage> {
               Center(
                 child: CircleAvatar(
                   radius: 56,
-                  backgroundColor: Colors.blue.shade50,
+                  backgroundColor: Warna.aksenLembut,
                   backgroundImage: p.fotoUrl != null
                       ? NetworkImage(p.fotoUrl!)
                       : null,
                   child: p.fotoUrl == null
-                      ? Icon(
-                          Icons.business,
-                          size: 48,
-                          color: Colors.blue.shade700,
-                        )
+                      ? Icon(Icons.business, size: 48, color: Warna.aksen)
                       : null,
                 ),
               ),
@@ -80,7 +76,7 @@ class _PerusahaanPageState extends State<PerusahaanPage> {
                 elevation: 0,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(color: Colors.grey.shade200),
+                  side: BorderSide.none,
                 ),
                 child: Column(
                   children: [
@@ -98,11 +94,14 @@ class _PerusahaanPageState extends State<PerusahaanPage> {
                   onPressed: () async {
                     final berubah = await Navigator.push<bool>(
                       context,
-                      MaterialPageRoute(
+                      CupertinoPageRoute(
                         builder: (_) => _UbahPerusahaanPage(perusahaan: p),
                       ),
                     );
-                    if (berubah == true) setState(() => _user = _muat());
+                    if (berubah == true)
+                      setState(() {
+                        _user = _muat();
+                      });
                   },
                 ),
               ],
@@ -114,16 +113,16 @@ class _PerusahaanPageState extends State<PerusahaanPage> {
   }
 
   Widget _info(IconData icon, String label, String? nilai) => ListTile(
-    leading: Icon(icon, color: Colors.blue.shade700),
+    leading: Icon(icon, color: Warna.aksen),
     title: Text(
       label,
-      style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+      style: TextStyle(color: Warna.teksSekunder, fontSize: 13),
     ),
     subtitle: Text(
       nilai?.isNotEmpty == true ? nilai! : '-',
       style: const TextStyle(
         fontSize: 15,
-        color: Colors.black87,
+        color: Warna.teks,
         fontWeight: FontWeight.w500,
       ),
     ),
@@ -189,11 +188,7 @@ class _UbahPerusahaanPageState extends State<_UbahPerusahaanPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.grey[50],
-      appBar: AppBar(
-        title: const Text('Ubah Identitas Perusahaan'),
-        backgroundColor: Colors.white,
-      ),
+      appBar: AppBar(title: const Text('Ubah Identitas Perusahaan')),
       body: Form(
         key: _formKey,
         child: ListView(

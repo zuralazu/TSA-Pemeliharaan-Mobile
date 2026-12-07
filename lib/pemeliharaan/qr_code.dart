@@ -1,6 +1,7 @@
 // lib/pemeliharaan/qr_code.dart
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
@@ -38,8 +39,10 @@ class _QrCodeHalamanState extends State<QrCodeHalaman>
       vsync: this,
       duration: const Duration(seconds: 2),
     )..repeat(reverse: true);
-    _animation =
-        Tween<double>(begin: 0.0, end: 1.0).animate(_animationController);
+    _animation = Tween<double>(
+      begin: 0.0,
+      end: 1.0,
+    ).animate(_animationController);
   }
 
   @override
@@ -75,7 +78,10 @@ class _QrCodeHalamanState extends State<QrCodeHalaman>
     if (foto == null || !mounted) return;
     final ketemu = await _scannerController.analyzeImage(foto.path);
     if (!ketemu && mounted) {
-      await InfoDialog.showError(context, 'Tidak ada QR code yang terbaca di gambar ini.');
+      await InfoDialog.showError(
+        context,
+        'Tidak ada QR code yang terbaca di gambar ini.',
+      );
     }
   }
 
@@ -97,6 +103,7 @@ class _QrCodeHalamanState extends State<QrCodeHalaman>
     }
 
     setState(() => _isDetecting = true);
+    HapticFeedback.mediumImpact();
     await _scannerController.stop();
 
     try {
@@ -115,8 +122,7 @@ class _QrCodeHalamanState extends State<QrCodeHalaman>
       }
 
       final response = await http.get(
-        Uri.parse(
-            '${Env.baseUrl}/api/barang/${Uri.encodeComponent(parsed)}'),
+        Uri.parse('${Env.baseUrl}/api/barang/${Uri.encodeComponent(parsed)}'),
         headers: {
           'Authorization': 'Bearer $token',
           'Accept': 'application/json',
@@ -124,8 +130,7 @@ class _QrCodeHalamanState extends State<QrCodeHalaman>
       );
 
       if (response.statusCode != 200) {
-        await InfoDialog.showError(
-            context, 'Barang atau QR tidak dikenali.');
+        await InfoDialog.showError(context, 'Barang atau QR tidak dikenali.');
         return;
       }
 
@@ -138,10 +143,11 @@ class _QrCodeHalamanState extends State<QrCodeHalaman>
         return;
       }
 
-      final tipe = (data['tipe_barang_kategori'] ?? '').toString().toUpperCase();
+      final tipe = (data['tipe_barang_kategori'] ?? '')
+          .toString()
+          .toUpperCase();
       if (tipe != 'APAR' && tipe != 'HYDRANT') {
-        await InfoDialog.showError(
-            context, 'Barang bukan APAR atau HYDRANT.');
+        await InfoDialog.showError(context, 'Barang bukan APAR atau HYDRANT.');
         return;
       }
 
@@ -149,7 +155,7 @@ class _QrCodeHalamanState extends State<QrCodeHalaman>
     } catch (e) {
       await InfoDialog.showError(context, 'Terjadi kesalahan: $e');
     } finally {
-      _isDetecting = false;
+      if (mounted) setState(() => _isDetecting = false);
       await _scannerController.start();
     }
   }
@@ -166,11 +172,8 @@ class _QrCodeHalamanState extends State<QrCodeHalaman>
         data: data,
         qrCode: qrCode,
         inspectionStatus: inspectionStatus,
-        onBatal: () {
-          Navigator.of(context).pop();
-          _scannerController.start();
-          _isDetecting = false;
-        },
+        // Scanner dinyalakan lagi oleh blok finally di _onDetect.
+        onBatal: () => Navigator.of(context).pop(),
       ),
     );
   }
@@ -180,34 +183,25 @@ class _QrCodeHalamanState extends State<QrCodeHalaman>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.close),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: const Text('QR CODE'),
-        centerTitle: true,
-        backgroundColor: Colors.white,
-        elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.black),
-        titleTextStyle: const TextStyle(
-          color: Colors.black,
-          fontSize: 20,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
+      backgroundColor: Colors.black,
       body: Stack(
         children: [
-          MobileScanner(
-            controller: _scannerController,
-            onDetect: _onDetect,
+          Positioned.fill(
+            child: MobileScanner(
+              controller: _scannerController,
+              onDetect: _onDetect,
+            ),
           ),
-          QrScannerOverlay(
-            animation: _animation,
-            isFlashOn: _isFlashOn,
-            onToggleFlash: _toggleFlash,
-            onSwitchCamera: () => _scannerController.switchCamera(),
-            onPickGallery: _scanDariGaleri,
+          Positioned.fill(
+            child: QrScannerOverlay(
+              animation: _animation,
+              isFlashOn: _isFlashOn,
+              terdeteksi: _isDetecting,
+              onClose: () => Navigator.pop(context),
+              onToggleFlash: _toggleFlash,
+              onSwitchCamera: () => _scannerController.switchCamera(),
+              onPickGallery: _scanDariGaleri,
+            ),
           ),
         ],
       ),

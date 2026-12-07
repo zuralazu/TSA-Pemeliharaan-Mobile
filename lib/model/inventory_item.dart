@@ -22,7 +22,7 @@ class InventoryItem {
       nomorIdentifikasi: json['nomor_identifikasi'],
       idBarang: json['id_barang'].toString(),
       namaBarang: json['nama_barang'],
-      tipeKategori: json['tipe_barang_kategori'],
+      tipeKategori: json['tipe_barang_kategori'] ?? '-',
       kondisi: json['kondisi'],
       lokasi: json['lokasi'],
       status: json['status'],

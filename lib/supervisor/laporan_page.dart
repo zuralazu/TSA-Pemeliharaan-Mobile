@@ -1,78 +1,45 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:tunassiakanugrah/core/api.dart';
+import 'package:tunassiakanugrah/core/motion.dart';
+import 'package:tunassiakanugrah/core/theme.dart';
 import 'package:tunassiakanugrah/core/utils/date_formatter.dart';
 import 'package:tunassiakanugrah/supervisor/ui.dart';
 
 /// Riwayat laporan inspeksi dari inspektor perusahaan. Laporan "Pending"
 /// bisa diterima atau ditolak oleh supervisor umum.
-class LaporanPage extends StatelessWidget {
+class LaporanPage extends StatefulWidget {
   const LaporanPage({super.key});
 
-  static const _status = ['Pending', 'Diterima', 'Ditolak'];
-
   @override
-  Widget build(BuildContext context) {
-    return DefaultTabController(
-      length: _status.length,
-      child: Scaffold(
-        backgroundColor: Colors.grey[50],
-        appBar: AppBar(
-          automaticallyImplyLeading: false,
-          title: const Text(
-            'Laporan Inspeksi',
-            style: TextStyle(fontWeight: FontWeight.bold),
-          ),
-          backgroundColor: Colors.white,
-          bottom: TabBar(
-            tabs: [
-              for (final s in _status)
-                Tab(text: s == 'Pending' ? 'Menunggu' : s),
-            ],
-          ),
-        ),
-        body: TabBarView(
-          children: [for (final s in _status) _DaftarLaporan(status: s)],
-        ),
-      ),
-    );
-  }
+  State<LaporanPage> createState() => _LaporanPageState();
 }
 
 Color warnaStatus(String? status) => switch (status) {
-  'Diterima' => Colors.green,
-  'Ditolak' => Colors.red,
-  _ => Colors.orange,
+  'Diterima' => Warna.hijau,
+  'Ditolak' => Warna.merah,
+  _ => Warna.oranye,
 };
 
-class _DaftarLaporan extends StatefulWidget {
-  final String status;
+String labelStatus(String? status) =>
+    status == 'Pending' ? 'Menunggu' : (status ?? '-');
 
-  const _DaftarLaporan({required this.status});
-
-  @override
-  State<_DaftarLaporan> createState() => _DaftarLaporanState();
-}
-
-class _DaftarLaporanState extends State<_DaftarLaporan>
-    with AutomaticKeepAliveClientMixin {
+class _LaporanPageState extends State<LaporanPage> {
+  String _status = 'Pending';
   late Future<List<dynamic>> _daftar = _muat();
 
   Future<List<dynamic>> _muat() async =>
-      (await Api.get('supervisor-umum/laporan?status=${widget.status}'))['data']
+      (await Api.get('supervisor-umum/laporan?status=$_status'))['data']
           as List;
 
-  void _refresh() => setState(() => _daftar = _muat());
-
-  @override
-  bool get wantKeepAlive => true;
+  void _refresh() => setState(() {
+    _daftar = _muat();
+  });
 
   Future<void> _buka(Map<String, dynamic> laporan) async {
     final berubah = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
       builder: (_) => _DetailLaporan(laporan: laporan),
     );
     if (berubah == true) _refresh();
@@ -80,67 +47,140 @@ class _DaftarLaporanState extends State<_DaftarLaporan>
 
   @override
   Widget build(BuildContext context) {
-    super.build(context);
-    return RefreshIndicator(
-      onRefresh: () async => _refresh(),
-      child: FutureBuilder<List<dynamic>>(
-        future: _daftar,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError) {
-            return KeadaanKosong(
-              icon: Icons.cloud_off,
-              pesan: snapshot.error.toString(),
-              onRetry: _refresh,
-            );
-          }
-          final daftar = snapshot.data!;
-          if (daftar.isEmpty) {
-            return const KeadaanKosong(
-              icon: Icons.assignment_outlined,
-              pesan: 'Tidak ada laporan.',
-            );
-          }
-          return ListView.separated(
-            padding: const EdgeInsets.all(16),
-            itemCount: daftar.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 10),
-            itemBuilder: (context, i) {
-              final l = daftar[i] as Map<String, dynamic>;
-              return Card(
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(color: Colors.grey.shade200),
+    return Column(
+      children: [
+        const JudulBesar('Laporan', sub: 'Validasi inspeksi'),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(Ukuran.tepi, 8, Ukuran.tepi, 8),
+          child: SizedBox(
+            width: double.infinity,
+            child: CupertinoSlidingSegmentedControl<String>(
+              groupValue: _status,
+              backgroundColor: Warna.isian,
+              children: {
+                for (final s in const ['Pending', 'Diterima', 'Ditolak'])
+                  s: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Text(labelStatus(s)),
+                  ),
+              },
+              onValueChanged: (v) {
+                _status = v!;
+                _refresh();
+              },
+            ),
+          ),
+        ),
+        Expanded(
+          child: RefreshIndicator.adaptive(
+            onRefresh: () async => _refresh(),
+            child: FutureBuilder<List<dynamic>>(
+              future: _daftar,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState != ConnectionState.done)
+                  return const Memuat();
+                if (snapshot.hasError) {
+                  return KeadaanKosong(
+                    icon: CupertinoIcons.wifi_slash,
+                    pesan: snapshot.error.toString(),
+                    onRetry: _refresh,
+                  );
+                }
+                final daftar = snapshot.data!;
+                if (daftar.isEmpty) {
+                  return KeadaanKosong(
+                    icon: CupertinoIcons.doc_text,
+                    pesan: _status == 'Pending'
+                        ? 'Semua laporan sudah divalidasi.'
+                        : 'Belum ada laporan.',
+                  );
+                }
+                return ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(
+                    Ukuran.tepi,
+                    8,
+                    Ukuran.tepi,
+                    120,
+                  ),
+                  itemCount: daftar.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 12),
+                  itemBuilder: (context, i) {
+                    final l = daftar[i] as Map<String, dynamic>;
+                    return Muncul(
+                      key: ValueKey('${_status}_${l['id']}'),
+                      urutan: i,
+                      child: _KartuLaporan(laporan: l, onTap: () => _buka(l)),
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _KartuLaporan extends StatelessWidget {
+  final Map<String, dynamic> laporan;
+  final VoidCallback onTap;
+
+  const _KartuLaporan({required this.laporan, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final l = laporan;
+    final hydrant = l['tipe_barang'] == 'HYDRANT';
+    final warna = warnaStatus(l['status']);
+    return KartuIos(
+      onTap: onTap,
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        children: [
+          IkonKotak(
+            hydrant ? CupertinoIcons.drop_fill : CupertinoIcons.flame_fill,
+            warna: hydrant ? Warna.aksen : Warna.merah,
+            ukuran: 48,
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l['nama_barang'] ?? '-',
+                  style: Teks.isi.copyWith(fontWeight: FontWeight.w700),
                 ),
-                child: ListTile(
-                  onTap: () => _buka(l),
-                  leading: CircleAvatar(
-                    backgroundColor: warnaStatus(l['status']).withValues(alpha: 0.12),
-                    child: Icon(
-                      l['tipe_barang'] == 'HYDRANT'
-                          ? Icons.water_drop_outlined
-                          : Icons.fire_extinguisher,
-                      color: warnaStatus(l['status']),
-                    ),
-                  ),
-                  title: Text(
-                    l['nama_barang'] ?? '-',
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  subtitle: Text(
-                    '${DateFormatter.formatTanggal(l['tanggal_inspeksi'])} • ${l['username'] ?? '-'}\n'
-                    'Kondisi: ${l['kondisi_fisik'] ?? '-'} • Tindakan: ${l['tindakan'] ?? '-'}',
-                  ),
-                  isThreeLine: true,
-                  trailing: const Icon(Icons.chevron_right),
+                const SizedBox(height: 3),
+                Text(
+                  '${DateFormatter.formatTanggal(l['tanggal_inspeksi'])} · ${l['username'] ?? '-'}',
+                  style: Teks.keterangan,
                 ),
-              );
-            },
-          );
-        },
+                const SizedBox(height: 3),
+                Text(
+                  'Kondisi ${l['kondisi_fisik'] ?? '-'} · Tindakan ${l['tindakan'] ?? '-'}',
+                  style: Teks.keterangan,
+                ),
+              ],
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: Warna.lembut(warna),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Text(
+              labelStatus(l['status']),
+              style: Teks.keterangan.copyWith(
+                color: warna,
+                fontWeight: FontWeight.w700,
+                fontSize: 12,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -157,7 +197,7 @@ class _DetailLaporan extends StatefulWidget {
 
 class _DetailLaporanState extends State<_DetailLaporan> {
   final _catatan = TextEditingController();
-  bool _loading = false;
+  String? _proses;
 
   @override
   void dispose() {
@@ -170,7 +210,7 @@ class _DetailLaporanState extends State<_DetailLaporan> {
       showPesan(context, 'Isi catatan alasan penolakan.', error: true);
       return;
     }
-    setState(() => _loading = true);
+    setState(() => _proses = status);
     final hasil = await jalankan(
       context,
       () =>
@@ -181,9 +221,12 @@ class _DetailLaporanState extends State<_DetailLaporan> {
           }),
     );
     if (!mounted) return;
-    setState(() => _loading = false);
+    setState(() => _proses = null);
     if (hasil != null) {
-      showPesan(context, 'Laporan $status');
+      showPesan(
+        context,
+        status == 'Diterima' ? 'Laporan diterima' : 'Laporan ditolak',
+      );
       Navigator.pop(context, true);
     }
   }
@@ -194,7 +237,7 @@ class _DetailLaporanState extends State<_DetailLaporan> {
     final baris = <String, dynamic>{
       'Tanggal': DateFormatter.formatTanggal(l['tanggal_inspeksi']),
       'Inspektor': l['username'],
-      'QR': l['qr_code'],
+      'Nomor QR': l['qr_code'],
       'Lokasi': l['lokasi_alat'],
       'Kondisi Fisik': l['kondisi_fisik'],
       'Tindakan': l['tindakan'],
@@ -207,6 +250,7 @@ class _DetailLaporanState extends State<_DetailLaporan> {
       'Selang Hydrant': l['selang_hydrant'],
       'Catatan Validasi': l['catatan_validasi'],
     }..removeWhere((_, v) => v == null || v.toString().isEmpty);
+    final warna = warnaStatus(l['status']);
 
     return DraggableScrollableSheet(
       expand: false,
@@ -216,111 +260,97 @@ class _DetailLaporanState extends State<_DetailLaporan> {
         controller: scroll,
         padding: EdgeInsets.fromLTRB(
           20,
-          12,
+          0,
           20,
-          20 + MediaQuery.of(context).viewInsets.bottom,
+          24 + MediaQuery.of(context).viewInsets.bottom,
         ),
         children: [
-          Center(
-            child: Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: Colors.grey.shade300,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
           Row(
             children: [
-              Expanded(
+              Expanded(child: Text(l['nama_barang'] ?? '-', style: Teks.judul)),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: Warna.lembut(warna),
+                  borderRadius: BorderRadius.circular(20),
+                ),
                 child: Text(
-                  l['nama_barang'] ?? '-',
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
+                  labelStatus(l['status']),
+                  style: Teks.keterangan.copyWith(
+                    color: warna,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-              ),
-              Chip(
-                label: Text(
-                  l['status'] ?? '-',
-                  style: const TextStyle(color: Colors.white),
-                ),
-                backgroundColor: warnaStatus(l['status']),
               ),
             ],
           ),
           if (l['foto_url'] != null) ...[
-            const SizedBox(height: 12),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(14),
-              child: Image.network(
-                l['foto_url'],
-                height: 200,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+            const SizedBox(height: 16),
+            Muncul(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(Ukuran.radiusKartu),
+                child: Image.network(
+                  l['foto_url'],
+                  height: 200,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                ),
               ),
             ),
           ],
-          const SizedBox(height: 12),
-          for (final e in baris.entries)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+          const SizedBox(height: 16),
+          Muncul(
+            urutan: 1,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              decoration: BoxDecoration(
+                color: Warna.latar,
+                borderRadius: BorderRadius.circular(Ukuran.radiusKartu),
+              ),
+              child: Column(
                 children: [
-                  SizedBox(
-                    width: 130,
-                    child: Text(
+                  for (final (i, e) in baris.entries.indexed)
+                    BarisInfo(
                       e.key,
-                      style: TextStyle(color: Colors.grey.shade600),
-                    ),
-                  ),
-                  Expanded(
-                    child: Text(
                       e.value.toString(),
-                      style: const TextStyle(fontWeight: FontWeight.w500),
+                      garis: i < baris.length - 1,
                     ),
-                  ),
                 ],
               ),
             ),
+          ),
           if (l['status'] == 'Pending') ...[
             const SizedBox(height: 16),
             TextField(
               controller: _catatan,
               maxLines: 2,
+              style: Teks.isi,
               decoration: dekorasiInput(
                 'Catatan (wajib bila ditolak)',
-                Icons.notes,
+                CupertinoIcons.text_alignleft,
               ),
             ),
             const SizedBox(height: 16),
             Row(
               children: [
                 Expanded(
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.red,
-                      minimumSize: const Size(0, 50),
-                    ),
-                    onPressed: _loading ? null : () => _validasi('Ditolak'),
-                    icon: const Icon(Icons.close),
-                    label: const Text('Tolak'),
+                  child: TombolSimpan(
+                    loading: _proses == 'Ditolak',
+                    warna: Warna.merah,
+                    label: 'Tolak',
+                    onPressed: () => _validasi('Ditolak'),
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: Colors.green,
-                      minimumSize: const Size(0, 50),
-                    ),
-                    onPressed: _loading ? null : () => _validasi('Diterima'),
-                    icon: const Icon(Icons.check),
-                    label: const Text('Terima'),
+                  child: TombolSimpan(
+                    loading: _proses == 'Diterima',
+                    warna: Warna.hijau,
+                    label: 'Terima',
+                    onPressed: () => _validasi('Diterima'),
                   ),
                 ),
               ],
