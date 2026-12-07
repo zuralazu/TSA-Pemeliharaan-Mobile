@@ -117,7 +117,8 @@ class _InventoryDetailPageState extends State<InventoryDetailPage>
     if (!await konfirmasi(
       context,
       'Hapus Barang',
-      'Barang, QR, dan seluruh riwayat inspeksinya akan dihapus permanen. Lanjutkan?',
+      'Barang "${_data!['nama_barang']}" beserta ${_data!['jumlah_barang'] ?? 1} unit, '
+          'semua QR, dan riwayat inspeksinya akan dihapus permanen. Lanjutkan?',
     )) {
       return;
     }
@@ -862,9 +863,22 @@ class _InventoryDetailPageState extends State<InventoryDetailPage>
                             _infoRow('Nama Barang', _data?['nama_barang']),
                             _infoDivider(),
                             _infoRow(
-                              'Tipe Barang Kategori',
+                              'Kategori',
                               _data?['tipe_barang_kategori'],
                             ),
+                            // Field opsional hanya ditampilkan bila terisi.
+                            for (final (label, key) in const [
+                              ('Jenis', 'jenis_barang'),
+                              ('Media', 'media'),
+                              ('Merek', 'merek_barang'),
+                              ('Ukuran', 'ukuran_barang'),
+                              ('Lokasi', 'lokasi'),
+                            ])
+                              if ((_data?[key]?.toString() ?? '')
+                                  .isNotEmpty) ...[
+                                _infoDivider(),
+                                _infoRow(label, _data?[key]?.toString()),
+                              ],
                             _infoDivider(),
                             _infoRow(
                               'Kondisi',

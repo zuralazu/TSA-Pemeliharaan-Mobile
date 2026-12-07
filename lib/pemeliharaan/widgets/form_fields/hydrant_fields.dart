@@ -37,14 +37,14 @@ class HydrantFields extends StatelessWidget {
         children: [
           _CompactOptionGroup(
             title: 'Tekanan Air',
-            options: const ['Good', 'Low', 'No Pressure'],
+            options: const ['Good', 'Low', 'Bad'],
             selectedValue: tekananAirTerpilih,
             accentColor: accentColor,
             onChanged: onTekananAirChanged,
           ),
           _CompactOptionGroup(
             title: 'Katup',
-            options: const ['Good', 'Bocor', 'Macet'],
+            options: const ['Good', 'Bad', 'Stuck'],
             selectedValue: katupTerpilih,
             accentColor: accentColor,
             onChanged: onKatupChanged,
@@ -98,12 +98,14 @@ class _CompactOptionGroup extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: options
-                .map((option) => _ChoiceChip(
-                      label: option,
-                      isSelected: selectedValue == option,
-                      accentColor: accentColor,
-                      onTap: () => onChanged(option),
-                    ))
+                .map(
+                  (option) => _ChoiceChip(
+                    label: option,
+                    isSelected: selectedValue == option,
+                    accentColor: accentColor,
+                    onTap: () => onChanged(option),
+                  ),
+                )
                 .toList(),
           ),
         ],

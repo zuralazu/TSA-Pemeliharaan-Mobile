@@ -10,8 +10,12 @@ The app is sold to outside companies. A company registers as one `supervisor_umu
 
 | Role | Bottom navigation | Can do |
 |---|---|---|
-| `supervisor_umum` | Beranda, Inventory, Laporan, Inspektor, Profil | Add, edit, and delete APAR/HYDRANT barang (the backend generates the QR), manage inspektor accounts, edit the company identity, view reports and accept or reject pending ones. Cannot inspect. |
+| `supervisor_umum` | Beranda, Inventory, Laporan, Inspektor, Profil | Add, edit, and delete APAR/HYDRANT barang with the same fields as the TSA web (jenis, media, merek, ukuran, berat, jumlah, satuan, kondisi) plus lokasi; the backend generates one QR per unit (`{id_barang}-001`, `-002`, ...), manage inspektor accounts, edit the company identity, view reports and accept or reject pending ones. Cannot inspect. |
 | `inspektor` | Beranda, Inventory, Scan, Modul, Profil | Scan QR codes and submit inspection reports. |
+
+Inventory lists one card per QR unit. Inspection status and the last report are tracked per unit, while kondisi belongs to the barang. Older TSA data stores APAR/HYDRANT in `tipe_barang` instead of `tipe_barang_kategori`; the backend reads both.
+
+Hydrant inspection options must match the backend rules: tekanan air `Good`/`Low`/`Bad`, katup `Good`/`Bad`/`Stuck`, selang `Good`/`Bad`/`Crack`.
 
 Supervisor umum screens live in `lib/supervisor/`. "Tentang Perusahaan" shows the company's own identity from `/api/user`; for internal TSA inspectors it shows the PT TSA profile.
 

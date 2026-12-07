@@ -14,7 +14,8 @@ class InspektorPage extends StatefulWidget {
 class _InspektorPageState extends State<InspektorPage> {
   late Future<List<dynamic>> _daftar = _muat();
 
-  Future<List<dynamic>> _muat() async => (await Api.get('supervisor-umum/inspektor'))['inspectors'] as List;
+  Future<List<dynamic>> _muat() async =>
+      (await Api.get('supervisor-umum/inspektor'))['inspectors'] as List;
 
   void _refresh() => setState(() => _daftar = _muat());
 
@@ -27,12 +28,18 @@ class _InspektorPageState extends State<InspektorPage> {
   }
 
   Future<void> _hapus(Map<String, dynamic> inspektor) async {
-    if (!await konfirmasi(context, 'Hapus Inspektor',
-        'Akun "${inspektor['username']}" tidak akan bisa login lagi. Lanjutkan?')) {
+    if (!await konfirmasi(
+      context,
+      'Hapus Inspektor',
+      'Akun "${inspektor['username']}" tidak akan bisa login lagi. Lanjutkan?',
+    )) {
       return;
     }
     if (!mounted) return;
-    final hasil = await jalankan(context, () => Api.delete('supervisor-umum/inspektor/${inspektor['id']}'));
+    final hasil = await jalankan(
+      context,
+      () => Api.delete('supervisor-umum/inspektor/${inspektor['id']}'),
+    );
     if (hasil != null && mounted) {
       showPesan(context, hasil['message']);
       _refresh();
@@ -45,7 +52,10 @@ class _InspektorPageState extends State<InspektorPage> {
       backgroundColor: Colors.grey[50],
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        title: const Text('Akun Inspektor', style: TextStyle(fontWeight: FontWeight.bold)),
+        title: const Text(
+          'Akun Inspektor',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
         backgroundColor: Colors.white,
       ),
       floatingActionButton: FloatingActionButton.extended(
@@ -62,13 +72,18 @@ class _InspektorPageState extends State<InspektorPage> {
               return const Center(child: CircularProgressIndicator());
             }
             if (snapshot.hasError) {
-              return KeadaanKosong(icon: Icons.cloud_off, pesan: snapshot.error.toString(), onRetry: _refresh);
+              return KeadaanKosong(
+                icon: Icons.cloud_off,
+                pesan: snapshot.error.toString(),
+                onRetry: _refresh,
+              );
             }
             final daftar = snapshot.data!;
             if (daftar.isEmpty) {
               return const KeadaanKosong(
                 icon: Icons.group_outlined,
-                pesan: 'Belum ada inspektor.\nTambahkan akun agar inspektor bisa login dan melakukan inspeksi.',
+                pesan:
+                    'Belum ada inspektor.\nTambahkan akun agar inspektor bisa login dan melakukan inspeksi.',
               );
             }
             return ListView.separated(
@@ -87,9 +102,15 @@ class _InspektorPageState extends State<InspektorPage> {
                     onTap: () => _form(insp),
                     leading: CircleAvatar(
                       backgroundColor: Colors.blue.shade50,
-                      child: Icon(Icons.engineering, color: Colors.blue.shade700),
+                      child: Icon(
+                        Icons.engineering,
+                        color: Colors.blue.shade700,
+                      ),
                     ),
-                    title: Text(insp['username'], style: const TextStyle(fontWeight: FontWeight.w600)),
+                    title: Text(
+                      insp['username'],
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
                     subtitle: Text('${insp['email']}\n${insp['no_hp'] ?? '-'}'),
                     isThreeLine: true,
                     trailing: IconButton(
@@ -118,7 +139,9 @@ class _InspektorForm extends StatefulWidget {
 
 class _InspektorFormState extends State<_InspektorForm> {
   final _formKey = GlobalKey<FormState>();
-  late final _username = TextEditingController(text: widget.inspektor?['username']);
+  late final _username = TextEditingController(
+    text: widget.inspektor?['username'],
+  );
   late final _email = TextEditingController(text: widget.inspektor?['email']);
   late final _noHp = TextEditingController(text: widget.inspektor?['no_hp']);
   final _password = TextEditingController();
@@ -151,7 +174,10 @@ class _InspektorFormState extends State<_InspektorForm> {
     final hasil = await jalankan(
       context,
       () => _ubah
-          ? Api.put('supervisor-umum/inspektor/${widget.inspektor!['id']}', body)
+          ? Api.put(
+              'supervisor-umum/inspektor/${widget.inspektor!['id']}',
+              body,
+            )
           : Api.post('supervisor-umum/inspektor', body),
     );
 
@@ -167,7 +193,10 @@ class _InspektorFormState extends State<_InspektorForm> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.grey[50],
-      appBar: AppBar(title: Text(_ubah ? 'Ubah Inspektor' : 'Tambah Inspektor'), backgroundColor: Colors.white),
+      appBar: AppBar(
+        title: Text(_ubah ? 'Ubah Inspektor' : 'Tambah Inspektor'),
+        backgroundColor: Colors.white,
+      ),
       body: Form(
         key: _formKey,
         child: ListView(
@@ -177,20 +206,40 @@ class _InspektorFormState extends State<_InspektorForm> {
               padding: const EdgeInsets.only(bottom: 14),
               child: TextFormField(
                 controller: _username,
-                decoration: dekorasiInput('Username (untuk login) *', Icons.person_outline),
+                decoration: dekorasiInput(
+                  'Username (untuk login) *',
+                  Icons.person_outline,
+                ),
                 validator: validasiUsername,
               ),
             ),
-            Isian(_email, 'Email', Icons.email_outlined, wajib: true, keyboard: TextInputType.emailAddress),
-            Isian(_noHp, 'No. HP', Icons.phone_outlined, wajib: true, keyboard: TextInputType.phone),
+            Isian(
+              _email,
+              'Email',
+              Icons.email_outlined,
+              wajib: true,
+              keyboard: TextInputType.emailAddress,
+            ),
+            Isian(
+              _noHp,
+              'No. HP',
+              Icons.phone_outlined,
+              wajib: true,
+              keyboard: TextInputType.phone,
+            ),
             Padding(
               padding: const EdgeInsets.only(bottom: 14),
               child: TextFormField(
                 controller: _password,
                 obscureText: true,
-                decoration: dekorasiInput(_ubah ? 'Password baru (opsional)' : 'Password *', Icons.lock_outline),
+                decoration: dekorasiInput(
+                  _ubah ? 'Password baru (opsional)' : 'Password *',
+                  Icons.lock_outline,
+                ),
                 validator: (v) {
-                  if ((v ?? '').isEmpty) return _ubah ? null : 'Password wajib diisi';
+                  if ((v ?? '').isEmpty) {
+                    return _ubah ? null : 'Password wajib diisi';
+                  }
                   return v!.length < 8 ? 'Password minimal 8 karakter' : null;
                 },
               ),
@@ -201,7 +250,8 @@ class _InspektorFormState extends State<_InspektorForm> {
                 controller: _konfirmasi,
                 obscureText: true,
                 decoration: dekorasiInput('Ulangi Password', Icons.lock_reset),
-                validator: (v) => v != _password.text ? 'Password tidak sama' : null,
+                validator: (v) =>
+                    v != _password.text ? 'Password tidak sama' : null,
               ),
             ),
             TombolSimpan(loading: _loading, onPressed: _simpan),
