@@ -7,6 +7,10 @@ class InventoryItem {
   final String? lokasi;
   final String? status;
 
+  /// Aktif, Perlu tindakan, atau Dalam pemeliharaan.
+  final String statusUnit;
+  final String? tanggalKedaluwarsa;
+
   InventoryItem({
     required this.nomorIdentifikasi,
     required this.idBarang,
@@ -15,6 +19,8 @@ class InventoryItem {
     this.kondisi,
     this.lokasi,
     this.status,
+    this.statusUnit = 'Aktif',
+    this.tanggalKedaluwarsa,
   });
 
   factory InventoryItem.fromJson(Map<String, dynamic> json) {
@@ -26,6 +32,8 @@ class InventoryItem {
       kondisi: json['kondisi'],
       lokasi: json['lokasi'],
       status: json['status'],
+      statusUnit: json['status_unit'] ?? 'Aktif',
+      tanggalKedaluwarsa: json['tanggal_kedaluwarsa'],
     );
   }
 }

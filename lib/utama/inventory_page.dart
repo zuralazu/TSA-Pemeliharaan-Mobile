@@ -8,6 +8,7 @@ import 'package:tunassiakanugrah/core/theme.dart';
 import 'package:tunassiakanugrah/core/ui.dart';
 import 'package:tunassiakanugrah/model/inventory_item.dart';
 import 'package:tunassiakanugrah/supervisor/barang_form_page.dart';
+import 'package:tunassiakanugrah/supervisor/pemeliharaan_page.dart';
 import 'package:tunassiakanugrah/utama/inventory_detail_page.dart';
 
 /// Daftar unit APAR/HYDRANT (satu kartu per QR). Supervisor umum bisa menambah barang.
@@ -208,7 +209,11 @@ class _KartuAlat extends StatelessWidget {
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    _Badge(hydrant ? 'Hydrant' : 'APAR', Warna.teksSekunder),
+                    // Unit yang sedang dipelihara menampilkan statusnya di tempat jenis alat.
+                    if (item.statusUnit != 'Aktif')
+                      Flexible(flex: 4, child: _Badge(item.statusUnit, warnaStatusUnit(item.statusUnit)))
+                    else
+                      _Badge(hydrant ? 'Hydrant' : 'APAR', Warna.teksSekunder),
                     const SizedBox(width: 6),
                     _Badge(item.kondisi ?? 'belum dicek', warnaKondisi, titik: true),
                     if ((item.lokasi ?? '').isNotEmpty) ...[
@@ -256,9 +261,13 @@ class _Badge extends StatelessWidget {
           ),
           const SizedBox(width: 5),
         ],
-        Text(
-          teks,
-          style: Teks.keterangan.copyWith(fontSize: 12, color: warna, fontWeight: FontWeight.w700),
+        Flexible(
+          child: Text(
+            teks,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Teks.keterangan.copyWith(fontSize: 12, color: warna, fontWeight: FontWeight.w700),
+          ),
         ),
       ],
     ),

@@ -29,7 +29,25 @@ The dashboard loads the saved user and requests the equipment summary. Its quick
 
 The scanner reads an equipment identifier, checks the saved role, and requests the matching item. The preview offers inspection only when the backend says the inspection is due; a unit whose latest report was rejected is due again. The report form shows the latest report as a reference only, with the supervisor's rejection note when it was rejected; it does not prefill answers, so every inspection is checked again. It tracks how many required fields are filled and submits the common report fields, APAR or Hydrant component fields, and an optional photo as multipart data. On success, it returns to the dashboard.
 
+A unit with an open maintenance ticket is never due. The preview says the unit is being maintained, and the backend rejects a report for it. When the ticket finishes, the unit becomes due again for a re-inspection.
+
 The Modul tab is a separate reference flow. It shows hard-coded APAR or Hydrant steps as a checklist that resets when closed, and does not submit inspection reports.
+
+## Maintenance
+
+Maintenance covers refill (Isi Ulang), replacement (Ganti), and repair (Perbaikan) of one unit. Each unit has at most one open ticket. A ticket is created in two ways:
+
+- The supervisor umum accepts a report whose action is Isi Ulang, Ganti, Repair, or Broken. The report sheet then asks who does the work, Mandiri or TSA, before Terima is allowed.
+- The supervisor umum taps Ajukan Pemeliharaan on a unit's detail page, for example after an expiry reminder.
+
+The work follows one of two paths:
+
+- **Mandiri:** the company does the work. The supervisor umum opens the ticket, taps Tandai Selesai, and attaches a proof photo. Isi Ulang also needs the refill and expiry dates.
+- **TSA:** PT TSA schedules, starts, and finishes the ticket on the web page `/supervisor/tiket-pemeliharaan`. The supervisor umum then confirms the result or files a complaint, which sends the ticket back to TSA.
+
+The supervisor umum can switch between Mandiri and TSA until TSA starts the work. A finished ticket sets the unit's condition to `baik` and stores its refill and expiry dates. The backend sends an expiry reminder 30 days before the expiry date.
+
+The dashboard's Pemeliharaan card opens `PemeliharaanPage`, which lists open and finished tickets; `TiketPage` shows one ticket and its actions. The inventory list shows a unit's status (Perlu tindakan or Dalam pemeliharaan) in place of its equipment type, and the detail page shows the open ticket.
 
 ## Development-only transport behavior
 

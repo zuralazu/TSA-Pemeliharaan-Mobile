@@ -9,7 +9,9 @@ import 'package:tunassiakanugrah/core/ui.dart';
 import 'package:tunassiakanugrah/core/utils/date_formatter.dart';
 import 'package:tunassiakanugrah/core/utils/report_photo_url.dart';
 import 'package:tunassiakanugrah/supervisor/barang_form_page.dart';
+import 'package:tunassiakanugrah/supervisor/pemeliharaan_page.dart';
 import 'package:tunassiakanugrah/supervisor/qr_dialog.dart';
+import 'package:tunassiakanugrah/supervisor/tiket_page.dart';
 import 'package:tunassiakanugrah/utama/widgets/foto_fullscreen_viewer.dart';
 
 /// Detail satu unit alat (per QR) beserta laporan inspeksi terakhirnya.
@@ -82,6 +84,21 @@ class _InventoryDetailPageState extends State<InventoryDetailPage> {
     }
   }
 
+  Future<void> _bukaTiket(int id) async {
+    final berubah = await Navigator.push<bool>(context, CupertinoPageRoute(builder: (_) => TiketPage(id: id)));
+    if (berubah == true) {
+      _berubah = true;
+      fetchDetail();
+    }
+  }
+
+  Future<void> _ajukan(Map<String, dynamic> d, bool hydrant) async {
+    if (await ajukanPemeliharaan(context, qrCode: d['qr_code'], hydrant: hydrant)) {
+      _berubah = true;
+      fetchDetail();
+    }
+  }
+
   static String? _teks(dynamic v) {
     final s = v?.toString().trim();
     return (s == null || s.isEmpty) ? null : s;
@@ -101,15 +118,15 @@ class _InventoryDetailPageState extends State<InventoryDetailPage> {
         body: _isLoading
             ? const Memuat()
             : d == null
-                ? KeadaanKosong(
-                    icon: CupertinoIcons.exclamationmark_triangle,
-                    pesan: 'Data alat tidak ditemukan.',
-                    onRetry: () {
-                      setState(() => _isLoading = true);
-                      fetchDetail();
-                    },
-                  )
-                : RefreshIndicator.adaptive(onRefresh: fetchDetail, child: _isi(d)),
+            ? KeadaanKosong(
+                icon: CupertinoIcons.exclamationmark_triangle,
+                pesan: 'Data alat tidak ditemukan.',
+                onRetry: () {
+                  setState(() => _isLoading = true);
+                  fetchDetail();
+                },
+              )
+            : RefreshIndicator.adaptive(onRefresh: fetchDetail, child: _isi(d)),
       ),
     );
   }
@@ -130,6 +147,8 @@ class _InventoryDetailPageState extends State<InventoryDetailPage> {
       ('Berat', _teks(d['berat_barang']) == null ? null : '${d['berat_barang']} kg'),
       ('Jumlah', jumlah == null ? null : '$jumlah ${d['satuan'] ?? 'unit'}'),
       ('Lokasi', _teks(d['lokasi'])),
+      ('Isi ulang terakhir', _teks(d['tanggal_isi_ulang'])),
+      ('Kedaluwarsa', _teks(d['tanggal_kedaluwarsa'])),
     ].where((e) => e.$2 != null).toList();
 
     return ListView(
@@ -155,8 +174,11 @@ class _InventoryDetailPageState extends State<InventoryDetailPage> {
                       BoxShadow(color: warnaJenis.withValues(alpha: 0.35), blurRadius: 18, offset: const Offset(0, 8)),
                     ],
                   ),
-                  child: Icon(hydrant ? CupertinoIcons.drop_fill : CupertinoIcons.flame_fill,
-                      color: Colors.white, size: 40),
+                  child: Icon(
+                    hydrant ? CupertinoIcons.drop_fill : CupertinoIcons.flame_fill,
+                    color: Colors.white,
+                    size: 40,
+                  ),
                 ),
                 const SizedBox(height: 14),
                 Text(d['nama_barang'] ?? '-', textAlign: TextAlign.center, style: Teks.judul),
@@ -180,15 +202,48 @@ class _InventoryDetailPageState extends State<InventoryDetailPage> {
           urutan: 1,
           child: _Grup(
             judul: 'Informasi Alat',
-            children: [
-              for (final (i, e) in info.indexed) BarisInfo(e.$1, e.$2!, garis: i < info.length - 1),
-            ],
+            children: [for (final (i, e) in info.indexed) BarisInfo(e.$1, e.$2!, garis: i < info.length - 1)],
           ),
         ),
+        ..._pemeliharaan(d, hydrant),
         const SizedBox(height: 24),
         Muncul(urutan: 2, child: _laporanTerakhir(laporan, hydrant)),
       ],
     );
+  }
+
+  /// Tiket pemeliharaan yang berjalan, atau tombol pengajuan untuk supervisor umum.
+  List<Widget> _pemeliharaan(Map<String, dynamic> d, bool hydrant) {
+    final tiket = d['tiket'] as Map<String, dynamic>?;
+    if (tiket == null && !_supervisorUmum) return const [];
+    return [
+      const SizedBox(height: 24),
+      Muncul(
+        urutan: 2,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text('PEMELIHARAAN', style: Teks.label),
+            ),
+            if (tiket != null) ...[
+              KartuTiket(tiket: tiket, onTap: _supervisorUmum ? () => _bukaTiket(tiket['id'] as int) : null),
+              const SizedBox(height: 8),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16),
+                child: Text('Unit tidak bisa diinspeksi sampai pemeliharaan selesai.', style: Teks.keterangan),
+              ),
+            ] else
+              TombolSekunder(
+                label: 'Ajukan Pemeliharaan',
+                ikon: CupertinoIcons.wrench,
+                onPressed: () => _ajukan(d, hydrant),
+              ),
+          ],
+        ),
+      ),
+    ];
   }
 
   Widget _laporanTerakhir(Map<String, dynamic>? l, bool hydrant) {
@@ -309,9 +364,7 @@ class _InventoryDetailPageState extends State<InventoryDetailPage> {
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
-                      children: [
-                        for (final (nama, nilai) in komponen) _ChipNilai(nilai?.toString(), label: nama),
-                      ],
+                      children: [for (final (nama, nilai) in komponen) _ChipNilai(nilai?.toString(), label: nama)],
                     ),
                     const SizedBox(height: 10),
                     for (final (i, e) in rincian.indexed) BarisInfo(e.$1, e.$2!, garis: i < rincian.length - 1),
@@ -335,34 +388,36 @@ class _InventoryDetailPageState extends State<InventoryDetailPage> {
 
   /// Aksi kelola barang, khusus supervisor umum.
   Widget _aksiSupervisor(Map<String, dynamic> d) => ClipRect(
-        child: Container(
-          decoration: const BoxDecoration(
-            color: Warna.kartu,
-            border: Border(top: BorderSide(color: Warna.garis, width: 0.6)),
-          ),
-          child: SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _TombolAksi(
-                      ikon: CupertinoIcons.qrcode,
-                      label: 'QR',
-                      onTap: () => tampilkanQr(context, nomor: d['qr_code'], url: d['qr_code_url']),
-                    ),
-                  ),
-                  Expanded(child: _TombolAksi(ikon: CupertinoIcons.pencil, label: 'Ubah', onTap: _ubah)),
-                  Expanded(
-                    child: _TombolAksi(ikon: CupertinoIcons.trash, label: 'Hapus', warna: Warna.merah, onTap: _hapus),
-                  ),
-                ],
+    child: Container(
+      decoration: const BoxDecoration(
+        color: Warna.kartu,
+        border: Border(top: BorderSide(color: Warna.garis, width: 0.6)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+          child: Row(
+            children: [
+              Expanded(
+                child: _TombolAksi(
+                  ikon: CupertinoIcons.qrcode,
+                  label: 'QR',
+                  onTap: () => tampilkanQr(context, nomor: d['qr_code'], url: d['qr_code_url']),
+                ),
               ),
-            ),
+              Expanded(
+                child: _TombolAksi(ikon: CupertinoIcons.pencil, label: 'Ubah', onTap: _ubah),
+              ),
+              Expanded(
+                child: _TombolAksi(ikon: CupertinoIcons.trash, label: 'Hapus', warna: Warna.merah, onTap: _hapus),
+              ),
+            ],
           ),
         ),
-      );
+      ),
+    ),
+  );
 }
 
 class _Grup extends StatelessWidget {
@@ -373,18 +428,18 @@ class _Grup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Text(judul.toUpperCase(), style: Teks.label),
-          ),
-          KartuIos(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            child: Column(children: children),
-          ),
-        ],
-      );
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+        child: Text(judul.toUpperCase(), style: Teks.label),
+      ),
+      KartuIos(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        child: Column(children: children),
+      ),
+    ],
+  );
 }
 
 class _Status extends StatelessWidget {
@@ -435,7 +490,11 @@ class _ChipNilai extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(width: 7, height: 7, decoration: BoxDecoration(color: warna, shape: BoxShape.circle)),
+          Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(color: warna, shape: BoxShape.circle),
+          ),
           const SizedBox(width: 6),
           Text(
             label == null ? (nilai ?? '-') : '$label · ${nilai ?? '-'}',
@@ -457,17 +516,20 @@ class _TombolAksi extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Tekan(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(ikon, color: warna, size: 24),
-              const SizedBox(height: 4),
-              Text(label, style: Teks.keterangan.copyWith(color: warna, fontWeight: FontWeight.w700)),
-            ],
+    onTap: onTap,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(ikon, color: warna, size: 24),
+          const SizedBox(height: 4),
+          Text(
+            label,
+            style: Teks.keterangan.copyWith(color: warna, fontWeight: FontWeight.w700),
           ),
-        ),
-      );
+        ],
+      ),
+    ),
+  );
 }

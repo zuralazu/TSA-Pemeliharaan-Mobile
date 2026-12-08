@@ -13,6 +13,7 @@ import 'package:tunassiakanugrah/pemeliharaan/qr_code.dart';
 import 'package:tunassiakanugrah/supervisor/barang_form_page.dart';
 import 'package:tunassiakanugrah/supervisor/inspektor_page.dart';
 import 'package:tunassiakanugrah/supervisor/laporan_page.dart';
+import 'package:tunassiakanugrah/supervisor/pemeliharaan_page.dart';
 import 'package:tunassiakanugrah/utama/inventory_page.dart';
 import 'package:tunassiakanugrah/utama/kelola_akun_page.dart';
 import 'package:tunassiakanugrah/utama/shop_webview_halaman.dart';
@@ -50,16 +51,11 @@ class _DasborHalamanState extends State<DasborHalaman> {
     await _muatRingkasan();
   }
 
-  void _keLogin() => Navigator.pushReplacement(
-    context,
-    CupertinoPageRoute(builder: (_) => LoginPage()),
-  );
+  void _keLogin() => Navigator.pushReplacement(context, CupertinoPageRoute(builder: (_) => LoginPage()));
 
   Future<void> _muatRingkasan() async {
     try {
-      final data = RingkasanDashboard.fromJson(
-        await Api.get('barang/ringkasan'),
-      );
+      final data = RingkasanDashboard.fromJson(await Api.get('barang/ringkasan'));
       if (!mounted) return;
       setState(() {
         _ringkasan = data;
@@ -77,8 +73,7 @@ class _DasborHalamanState extends State<DasborHalaman> {
     }
   }
 
-  Future<void> _buka(Widget halaman) =>
-      Navigator.push(context, CupertinoPageRoute(builder: (_) => halaman));
+  Future<void> _buka(Widget halaman) => Navigator.push(context, CupertinoPageRoute(builder: (_) => halaman));
 
   // ── Beranda ───────────────────────────────────────────────────────────────
 
@@ -97,27 +92,32 @@ class _DasborHalamanState extends State<DasborHalaman> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(Ukuran.tepi, 8, Ukuran.tepi, 120),
         children: [
-          _Header(
-            sapaan: _sapaan,
-            user: _user,
-            onNotif: () => Navigator.pushNamed(context, '/notifikasi'),
-          ),
+          _Header(sapaan: _sapaan, user: _user, onNotif: () => Navigator.pushNamed(context, '/notifikasi')),
           const SizedBox(height: 20),
           if (_loadingRingkasan)
             const SizedBox(height: 220, child: Memuat())
           else ...[
             Muncul(child: _KartuStatus(ringkasan: r)),
+            if (_supervisorUmum) ...[
+              const SizedBox(height: 12),
+              Muncul(
+                urutan: 1,
+                child: _KartuPemeliharaan(
+                  ringkasan: r,
+                  onTap: () async {
+                    await _buka(const PemeliharaanPage());
+                    await _muatRingkasan();
+                  },
+                ),
+              ),
+            ],
             const JudulBagian('Per Jenis Alat'),
             Muncul(urutan: 1, child: _ringkasanJenis(r)),
           ],
           const JudulBagian('Aksi Cepat'),
           Row(
             children: [
-              for (final (i, aksi)
-                  in (_supervisorUmum
-                          ? _aksiSupervisorUmum()
-                          : _aksiInspektor())
-                      .indexed) ...[
+              for (final (i, aksi) in (_supervisorUmum ? _aksiSupervisorUmum() : _aksiInspektor()).indexed) ...[
                 if (i > 0) const SizedBox(width: 12),
                 Expanded(
                   child: Muncul(urutan: 2 + i, child: aksi),
@@ -133,8 +133,7 @@ class _DasborHalamanState extends State<DasborHalaman> {
               warna: Warna.aksen,
               ikon: CupertinoIcons.speaker_2_fill,
               judul: 'Pengecekan rutin akan dilakukan minggu ini',
-              ringkasan:
-                  'Jadwal lengkap pengecekan akan diumumkan oleh supervisor.',
+              ringkasan: 'Jadwal lengkap pengecekan akan diumumkan oleh supervisor.',
               tanggal: '3 Jul 2026',
             ),
           ),
@@ -146,8 +145,7 @@ class _DasborHalamanState extends State<DasborHalaman> {
               warna: Warna.hijau,
               ikon: CupertinoIcons.doc_text_fill,
               judul: 'Perubahan SOP penggunaan APAR',
-              ringkasan:
-                  'Mulai bulan depan akan ada pelatihan khusus penggunaan alat.',
+              ringkasan: 'Mulai bulan depan akan ada pelatihan khusus penggunaan alat.',
               tanggal: '1 Jul 2026',
             ),
           ),
@@ -184,23 +182,9 @@ class _DasborHalamanState extends State<DasborHalaman> {
           child: Row(
             key: ValueKey(_jenis),
             children: [
-              Expanded(
-                child: _MiniStat(
-                  'Total',
-                  data?.total ?? 0,
-                  Warna.aksen,
-                  CupertinoIcons.cube_box_fill,
-                ),
-              ),
+              Expanded(child: _MiniStat('Total', data?.total ?? 0, Warna.aksen, CupertinoIcons.cube_box_fill)),
               const SizedBox(width: 12),
-              Expanded(
-                child: _MiniStat(
-                  'Baik',
-                  data?.baik ?? 0,
-                  Warna.hijau,
-                  CupertinoIcons.checkmark_seal_fill,
-                ),
-              ),
+              Expanded(child: _MiniStat('Baik', data?.baik ?? 0, Warna.hijau, CupertinoIcons.checkmark_seal_fill)),
               const SizedBox(width: 12),
               Expanded(
                 child: _MiniStat(
@@ -219,52 +203,26 @@ class _DasborHalamanState extends State<DasborHalaman> {
 
   List<Widget> _aksiInspektor() => [
     _AksiCepat(CupertinoIcons.qrcode_viewfinder, 'Scan QR', Warna.aksen, _scan),
-    _AksiCepat(
-      CupertinoIcons.book_fill,
-      'Modul',
-      Warna.teal,
-      () => setState(() => _indeksTerpilih = 3),
-    ),
-    _AksiCepat(
-      CupertinoIcons.bag_fill,
-      'Shop',
-      Warna.ungu,
-      () => _buka(const ShopWebViewHalaman()),
-    ),
+    _AksiCepat(CupertinoIcons.book_fill, 'Modul', Warna.teal, () => setState(() => _indeksTerpilih = 3)),
+    _AksiCepat(CupertinoIcons.bag_fill, 'Shop', Warna.ungu, () => _buka(const ShopWebViewHalaman())),
   ];
 
   List<Widget> _aksiSupervisorUmum() => [
-    _AksiCepat(
-      CupertinoIcons.plus_app_fill,
-      'Tambah\nBarang',
-      Warna.aksen,
-      () async {
-        final berubah = await Navigator.push<bool>(
-          context,
-          CupertinoPageRoute(builder: (_) => const BarangFormPage()),
-        );
-        if (berubah == true) await _muatRingkasan();
-      },
-    ),
+    _AksiCepat(CupertinoIcons.plus_app_fill, 'Tambah\nBarang', Warna.aksen, () async {
+      final berubah = await Navigator.push<bool>(context, CupertinoPageRoute(builder: (_) => const BarangFormPage()));
+      if (berubah == true) await _muatRingkasan();
+    }),
     _AksiCepat(
       CupertinoIcons.doc_checkmark_fill,
       'Validasi\nLaporan',
       Warna.hijau,
       () => setState(() => _indeksTerpilih = 2),
     ),
-    _AksiCepat(
-      CupertinoIcons.person_2_fill,
-      'Akun\nInspektor',
-      Warna.ungu,
-      () => setState(() => _indeksTerpilih = 3),
-    ),
+    _AksiCepat(CupertinoIcons.person_2_fill, 'Akun\nInspektor', Warna.ungu, () => setState(() => _indeksTerpilih = 3)),
   ];
 
   Future<void> _scan() async {
-    final hasil = await Navigator.push(
-      context,
-      CupertinoPageRoute(builder: (_) => QrCodeHalaman()),
-    );
+    final hasil = await Navigator.push(context, CupertinoPageRoute(builder: (_) => QrCodeHalaman()));
     if (hasil == 'refresh') {
       await _muatRingkasan();
       setState(() => _indeksTerpilih = 0);
@@ -282,50 +240,23 @@ class _DasborHalamanState extends State<DasborHalaman> {
       body: SafeArea(
         bottom: false,
         child: GantiHalus(
-          child: KeyedSubtree(
-            key: ValueKey(_indeksTerpilih),
-            child: _buildBody(),
-          ),
+          child: KeyedSubtree(key: ValueKey(_indeksTerpilih), child: _buildBody()),
         ),
       ),
       bottomNavigationBar: NavKaca(
         aktif: _indeksTerpilih,
         onTap: _onNavTap,
         item: [
-          const ItemNav(
-            CupertinoIcons.house,
-            CupertinoIcons.house_fill,
-            'Beranda',
-          ),
-          const ItemNav(
-            CupertinoIcons.cube_box,
-            CupertinoIcons.cube_box_fill,
-            'Inventaris',
-          ),
+          const ItemNav(CupertinoIcons.house, CupertinoIcons.house_fill, 'Beranda'),
+          const ItemNav(CupertinoIcons.cube_box, CupertinoIcons.cube_box_fill, 'Inventaris'),
           if (_supervisorUmum) ...const [
-            ItemNav(
-              CupertinoIcons.doc_text,
-              CupertinoIcons.doc_text_fill,
-              'Laporan',
-            ),
-            ItemNav(
-              CupertinoIcons.person_2,
-              CupertinoIcons.person_2_fill,
-              'Inspektor',
-            ),
+            ItemNav(CupertinoIcons.doc_text, CupertinoIcons.doc_text_fill, 'Laporan'),
+            ItemNav(CupertinoIcons.person_2, CupertinoIcons.person_2_fill, 'Inspektor'),
           ] else ...const [
-            ItemNav(
-              CupertinoIcons.qrcode_viewfinder,
-              CupertinoIcons.qrcode_viewfinder,
-              'Scan',
-            ),
+            ItemNav(CupertinoIcons.qrcode_viewfinder, CupertinoIcons.qrcode_viewfinder, 'Scan'),
             ItemNav(CupertinoIcons.book, CupertinoIcons.book_fill, 'Modul'),
           ],
-          const ItemNav(
-            CupertinoIcons.person_crop_circle,
-            CupertinoIcons.person_crop_circle_fill,
-            'Profil',
-          ),
+          const ItemNav(CupertinoIcons.person_crop_circle, CupertinoIcons.person_crop_circle_fill, 'Profil'),
         ],
       ),
     );
@@ -364,16 +295,11 @@ class _Header extends StatelessWidget {
   final User? user;
   final VoidCallback onNotif;
 
-  const _Header({
-    required this.sapaan,
-    required this.user,
-    required this.onNotif,
-  });
+  const _Header({required this.sapaan, required this.user, required this.onNotif});
 
   @override
   Widget build(BuildContext context) {
-    final perusahaan =
-        user?.perusahaan?.namaInstansi ?? 'PT Tunas Siak Anugrah';
+    final perusahaan = user?.perusahaan?.namaInstansi ?? 'PT Tunas Siak Anugrah';
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -383,40 +309,21 @@ class _Header extends StatelessWidget {
             children: [
               Text(sapaan.toUpperCase(), style: Teks.label),
               const SizedBox(height: 4),
-              Text(
-                user?.username ?? '-',
-                style: Teks.judulBesar,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
+              Text(user?.username ?? '-', style: Teks.judulBesar, maxLines: 1, overflow: TextOverflow.ellipsis),
               const SizedBox(height: 8),
               Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Warna.aksenLembut,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(color: Warna.aksenLembut, borderRadius: BorderRadius.circular(20)),
                     child: Text(
                       user?.roleLabel ?? 'Inspektor',
-                      style: Teks.keterangan.copyWith(
-                        color: Warna.aksen,
-                        fontWeight: FontWeight.w700,
-                      ),
+                      style: Teks.keterangan.copyWith(color: Warna.aksen, fontWeight: FontWeight.w700),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Flexible(
-                    child: Text(
-                      perusahaan,
-                      style: Teks.keterangan,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                    child: Text(perusahaan, style: Teks.keterangan, maxLines: 1, overflow: TextOverflow.ellipsis),
                   ),
                 ],
               ),
@@ -428,11 +335,7 @@ class _Header extends StatelessWidget {
           child: Container(
             width: 46,
             height: 46,
-            decoration: const BoxDecoration(
-              color: Warna.kartu,
-              shape: BoxShape.circle,
-              boxShadow: bayanganKartu,
-            ),
+            decoration: const BoxDecoration(color: Warna.kartu, shape: BoxShape.circle, boxShadow: bayanganKartu),
             child: const Icon(CupertinoIcons.bell, color: Warna.teks, size: 22),
           ),
         ),
@@ -461,17 +364,10 @@ class _KartuStatus extends StatelessWidget {
         children: [
           Row(
             children: [
-              const IkonKotak(
-                CupertinoIcons.flame_fill,
-                warna: Warna.merah,
-                ukuran: 40,
-              ),
+              const IkonKotak(CupertinoIcons.flame_fill, warna: Warna.merah, ukuran: 40),
               const SizedBox(width: 12),
               const Expanded(child: Text('Status Alat', style: Teks.subjudul)),
-              Text(
-                total == 0 ? '—' : '${(rasio * 100).round()}% siap',
-                style: Teks.keterangan,
-              ),
+              Text(total == 0 ? '—' : '${(rasio * 100).round()}% siap', style: Teks.keterangan),
             ],
           ),
           const SizedBox(height: 18),
@@ -500,10 +396,7 @@ class _KartuStatus extends StatelessWidget {
                 builder: (_, v, __) => FractionallySizedBox(
                   widthFactor: v,
                   child: Container(
-                    decoration: BoxDecoration(
-                      color: Warna.hijau,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
+                    decoration: BoxDecoration(color: Warna.hijau, borderRadius: BorderRadius.circular(8)),
                   ),
                 ),
               ),
@@ -517,6 +410,55 @@ class _KartuStatus extends StatelessWidget {
               _Legenda(Warna.oranye, 'Perlu perhatian', cek),
             ],
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Ringkasan pemeliharaan untuk supervisor umum; membuka daftar tiket.
+class _KartuPemeliharaan extends StatelessWidget {
+  final RingkasanDashboard? ringkasan;
+  final VoidCallback onTap;
+
+  const _KartuPemeliharaan({required this.ringkasan, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final perlu = ringkasan?.perluTindakan ?? 0;
+    final dipelihara = ringkasan?.dalamPemeliharaan ?? 0;
+    final konfirmasi = ringkasan?.menungguKonfirmasi ?? 0;
+    final keterangan = perlu + dipelihara == 0
+        ? 'Tidak ada unit yang sedang dipelihara'
+        : [if (perlu > 0) '$perlu menunggu TSA', if (dipelihara > 0) '$dipelihara sedang dikerjakan'].join(' · ');
+    return KartuIos(
+      onTap: onTap,
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        children: [
+          const IkonKotak(CupertinoIcons.wrench_fill, warna: Warna.ungu, ukuran: 44),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Pemeliharaan', style: Teks.subjudul),
+                const SizedBox(height: 2),
+                Text(keterangan, style: Teks.keterangan, maxLines: 1, overflow: TextOverflow.ellipsis),
+              ],
+            ),
+          ),
+          if (konfirmasi > 0)
+            Container(
+              margin: const EdgeInsets.only(right: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(color: Warna.aksen, borderRadius: BorderRadius.circular(20)),
+              child: Text(
+                '$konfirmasi perlu konfirmasi',
+                style: Teks.keterangan.copyWith(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12),
+              ),
+            ),
+          const Icon(CupertinoIcons.chevron_right, size: 18, color: Warna.teksTersier),
         ],
       ),
     );
@@ -542,10 +484,7 @@ class _Legenda extends StatelessWidget {
       Text('$label ', style: Teks.keterangan),
       Text(
         '$nilai',
-        style: Teks.keterangan.copyWith(
-          color: Warna.teks,
-          fontWeight: FontWeight.w700,
-        ),
+        style: Teks.keterangan.copyWith(color: Warna.teks, fontWeight: FontWeight.w700),
       ),
     ],
   );
@@ -599,13 +538,7 @@ class _AksiCepat extends StatelessWidget {
               colors: [warna.withValues(alpha: 0.85), warna],
             ),
             borderRadius: BorderRadius.circular(16),
-            boxShadow: [
-              BoxShadow(
-                color: warna.withValues(alpha: 0.35),
-                blurRadius: 12,
-                offset: const Offset(0, 6),
-              ),
-            ],
+            boxShadow: [BoxShadow(color: warna.withValues(alpha: 0.35), blurRadius: 12, offset: const Offset(0, 6))],
           ),
           child: Icon(ikon, color: Colors.white, size: 26),
         ),
@@ -614,11 +547,7 @@ class _AksiCepat extends StatelessWidget {
           label,
           textAlign: TextAlign.center,
           maxLines: 2,
-          style: Teks.keterangan.copyWith(
-            color: Warna.teks,
-            fontWeight: FontWeight.w700,
-            height: 1.2,
-          ),
+          style: Teks.keterangan.copyWith(color: Warna.teks, fontWeight: FontWeight.w700, height: 1.2),
         ),
       ],
     ),
@@ -654,15 +583,9 @@ class _KartuBerita extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                '${kategori.toUpperCase()} · $tanggal',
-                style: Teks.label.copyWith(color: warna),
-              ),
+              Text('${kategori.toUpperCase()} · $tanggal', style: Teks.label.copyWith(color: warna)),
               const SizedBox(height: 4),
-              Text(
-                judul,
-                style: Teks.isi.copyWith(fontWeight: FontWeight.w700),
-              ),
+              Text(judul, style: Teks.isi.copyWith(fontWeight: FontWeight.w700)),
               const SizedBox(height: 4),
               Text(ringkasan, style: Teks.keterangan),
             ],

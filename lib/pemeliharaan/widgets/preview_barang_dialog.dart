@@ -24,9 +24,10 @@ class PreviewBarangDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final siap = inspectionStatus['is_due'] == true;
+    final dipelihara = inspectionStatus['dalam_pemeliharaan'] == true;
     final hydrant = (data['tipe_barang_kategori'] ?? '').toString().toUpperCase() == 'HYDRANT';
     final warnaJenis = hydrant ? Warna.aksen : Warna.merah;
-    final warnaStatus = siap ? Warna.hijau : Warna.oranye;
+    final warnaStatus = siap ? Warna.hijau : (dipelihara ? Warna.ungu : Warna.oranye);
 
     final info = <(String, String?)>[
       ('Kategori', hydrant ? 'Hydrant' : 'APAR'),
@@ -83,7 +84,9 @@ class PreviewBarangDialog extends StatelessWidget {
                 child: Row(
                   children: [
                     Icon(
-                      siap ? CupertinoIcons.checkmark_seal_fill : CupertinoIcons.clock_fill,
+                      siap
+                          ? CupertinoIcons.checkmark_seal_fill
+                          : (dipelihara ? CupertinoIcons.wrench_fill : CupertinoIcons.clock_fill),
                       color: warnaStatus,
                       size: 26,
                     ),
@@ -101,6 +104,8 @@ class PreviewBarangDialog extends StatelessWidget {
                           Text(
                             siap
                                 ? 'Lanjutkan ke form laporan untuk mencatat hasil pemeriksaan.'
+                                : dipelihara
+                                ? 'Unit sedang dipelihara. Inspeksi setelah pemeliharaan selesai.'
                                 : 'Unit ini sudah diinspeksi dan belum jatuh tempo.',
                             style: Teks.keterangan,
                           ),

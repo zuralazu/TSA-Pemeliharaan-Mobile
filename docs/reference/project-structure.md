@@ -7,7 +7,7 @@ The app is a Flutter project. `lib/main.dart` loads configuration, checks the sa
 | `lib/auth/` | Onboarding, login, and registration screens. |
 | `lib/utama/` | Signed-in dashboard, inventory, notifications, account pages, and company information. |
 | `lib/pemeliharaan/` | Modul tab and SOP checklists, QR scanning, and inspection reports. |
-| `lib/supervisor/` | Supervisor umum screens: barang form and QR sheet, inspektor accounts, report validation, and company identity. |
+| `lib/supervisor/` | Supervisor umum screens: barang form and QR sheet, inspektor accounts, report validation, company identity, and maintenance tickets (`pemeliharaan_page.dart` for the list, the request sheet, and shared ticket widgets; `tiket_page.dart` for one ticket). |
 | `lib/pemeliharaan/widgets/` | Inspection preview and scanner overlay. |
 | `lib/model/` | JSON-backed user, inventory, item, and dashboard summary models. |
 | `lib/config/` | Environment access through `Env.baseUrl`. |
