@@ -45,7 +45,7 @@ The work follows one of two paths:
 - **Mandiri:** the company does the work. The supervisor umum opens the ticket, taps Tandai Selesai, and attaches a proof photo. Isi Ulang also needs the refill and expiry dates.
 - **TSA:** PT TSA schedules, starts, and finishes the ticket on the web page `/supervisor/tiket-pemeliharaan`. The supervisor umum then confirms the result or files a complaint, which sends the ticket back to TSA.
 
-The supervisor umum can switch between Mandiri and TSA until TSA starts the work. A finished ticket sets the unit's condition to `baik` and stores its refill and expiry dates. The backend sends an expiry reminder 30 days before the expiry date.
+Switching rules: Mandiri to TSA is allowed while the company is working on it, with a required reason (for example, refilling it in-house is unsafe). TSA to Mandiri is direct only while the ticket is `Menunggu TSA`. Once TSA has scheduled it, the supervisor umum can only send a cancellation request with a reason; TSA approves it (the ticket moves to Mandiri) or rejects it with a note on the web, and cannot start the ticket until it answers. A finished ticket sets the unit's condition to `baik` and stores its refill and expiry dates. The backend sends an expiry reminder 30 days before the expiry date.
 
 The dashboard's Pemeliharaan card opens `PemeliharaanPage`, which lists open and finished tickets; `TiketPage` shows one ticket and its actions. The inventory list shows a unit's status (Perlu tindakan or Dalam pemeliharaan) in place of its equipment type, and the detail page shows the open ticket.
 

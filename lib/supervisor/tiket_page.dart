@@ -11,8 +11,10 @@ import 'package:tunassiakanugrah/core/utils/date_formatter.dart';
 import 'package:tunassiakanugrah/supervisor/pemeliharaan_page.dart';
 import 'package:tunassiakanugrah/utama/widgets/foto_fullscreen_viewer.dart';
 
-/// Detail tiket pemeliharaan dan aksinya untuk supervisor umum: ganti
-/// Mandiri/TSA, tandai selesai (Mandiri), atau konfirmasi/komplain hasil TSA.
+/// Detail tiket pemeliharaan dan aksinya untuk supervisor umum: serahkan
+/// ke TSA (dengan alasan), tarik ke Mandiri sebelum TSA menjadwalkan, minta
+/// pembatalan ke TSA setelah dijadwalkan, tandai selesai (Mandiri), atau
+/// konfirmasi/komplain hasil TSA.
 /// Mengembalikan `true` lewat Navigator bila tiket berubah.
 class TiketPage extends StatefulWidget {
   final int id;
@@ -60,23 +62,62 @@ class _TiketPageState extends State<TiketPage> {
     setState(() => _tiket = hasil['data'] as Map<String, dynamic>);
   }
 
-  Future<void> _ubahPengerjaan(String ke) async {
-    final keTsa = ke == 'TSA';
+  Future<String?> _mintaAlasan({
+    required String judul,
+    required String keterangan,
+    required String label,
+    required String tombol,
+    required Color warna,
+  }) => showModalBottomSheet<String>(
+    context: context,
+    isScrollControlled: true,
+    builder: (_) => _LembarAlasan(judul: judul, keterangan: keterangan, label: label, tombol: tombol, warna: warna),
+  );
+
+  /// Mandiri ke TSA wajib beralasan, misalnya isi ulang sendiri tidak aman.
+  Future<void> _serahkanKeTsa() async {
+    final alasan = await _mintaAlasan(
+      judul: 'Serahkan ke TSA',
+      keterangan: 'Tulis kenapa pekerjaan ini tidak bisa dikerjakan sendiri. TSA membaca alasan ini.',
+      label: 'Alasan diserahkan ke TSA',
+      tombol: 'Serahkan ke TSA',
+      warna: Warna.aksen,
+    );
+    if (alasan == null || !mounted) return;
+    await _aksi(
+      'pengerjaan',
+      () => Api.put('supervisor-umum/pemeliharaan/${widget.id}/pengerjaan', {'pengerjaan': 'TSA', 'alasan': alasan}),
+    );
+  }
+
+  /// TSA ke Mandiri hanya langsung selama TSA belum menjadwalkan.
+  Future<void> _kerjakanMandiri() async {
     if (!await konfirmasi(
       context,
-      keTsa ? 'Serahkan ke TSA?' : 'Kerjakan Mandiri?',
-      keTsa
-          ? 'Tiket dikirim ke PT TSA untuk dijadwalkan dan dikerjakan.'
-          : 'Perusahaan mengerjakan sendiri. Jadwal dari TSA, bila ada, dibatalkan.',
-      aksi: 'Ubah',
+      'Kerjakan Mandiri?',
+      'TSA belum menjadwalkan tiket ini, jadi perusahaan bisa langsung mengerjakannya sendiri.',
+      aksi: 'Kerjakan Mandiri',
     )) {
       return;
     }
     if (!mounted) return;
     await _aksi(
       'pengerjaan',
-      () => Api.put('supervisor-umum/pemeliharaan/${widget.id}/pengerjaan', {'pengerjaan': ke}),
+      () => Api.put('supervisor-umum/pemeliharaan/${widget.id}/pengerjaan', {'pengerjaan': 'Mandiri'}),
     );
+  }
+
+  /// Setelah TSA menjadwalkan, penarikan ke Mandiri butuh persetujuan TSA.
+  Future<void> _ajukanPembatalan() async {
+    final alasan = await _mintaAlasan(
+      judul: 'Ajukan Pembatalan',
+      keterangan: 'TSA sudah menjadwalkan tiket ini. Tiket pindah ke Mandiri setelah TSA menyetujui.',
+      label: 'Alasan pembatalan',
+      tombol: 'Kirim ke TSA',
+      warna: Warna.merah,
+    );
+    if (alasan == null || !mounted) return;
+    await _aksi('batal', () => Api.post('supervisor-umum/pemeliharaan/${widget.id}/batal', {'alasan': alasan}));
   }
 
   Future<void> _tandaiSelesai() async {
@@ -92,10 +133,12 @@ class _TiketPageState extends State<TiketPage> {
   }
 
   Future<void> _komplain() async {
-    final alasan = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => const _LembarKomplain(),
+    final alasan = await _mintaAlasan(
+      judul: 'Ajukan Komplain',
+      keterangan: 'Tiket dikembalikan ke TSA untuk dikerjakan ulang.',
+      label: 'Alasan komplain',
+      tombol: 'Kirim Komplain',
+      warna: Warna.merah,
     );
     if (alasan == null || !mounted) return;
     await _aksi('komplain', () => Api.post('supervisor-umum/pemeliharaan/${widget.id}/komplain', {'alasan': alasan}));
@@ -134,6 +177,11 @@ class _TiketPageState extends State<TiketPage> {
       ('Tanggal isi ulang', t['tanggal_isi_ulang']),
       ('Kedaluwarsa', t['tanggal_kedaluwarsa']),
     ].where((e) => e.$2 != null && e.$2!.isNotEmpty).toList();
+    final catatan = <(String, String?)>[
+      ('Inspeksi', t['catatan_laporan']),
+      ('Alasan ke TSA', t['alasan_ke_tsa']),
+      ('Pengerjaan', t['catatan_selesai']),
+    ].where((e) => e.$2 != null && e.$2!.isNotEmpty).toList();
     final foto = t['foto_bukti_url'] as String?;
 
     return ListView(
@@ -157,6 +205,22 @@ class _TiketPageState extends State<TiketPage> {
         ),
         const SizedBox(height: 16),
         Muncul(urutan: 1, child: KartuInfo(_penjelasan(t), warna: warna)),
+        if (t['permintaan_batal'] != null) ...[
+          const SizedBox(height: 12),
+          KartuInfo(
+            'Menunggu persetujuan TSA untuk dikerjakan mandiri. Alasan Anda: ${t['permintaan_batal']}',
+            ikon: CupertinoIcons.hourglass,
+            warna: Warna.oranye,
+          ),
+        ],
+        if (t['catatan_tolak_batal'] != null) ...[
+          const SizedBox(height: 12),
+          KartuInfo(
+            'TSA menolak pembatalan: ${t['catatan_tolak_batal']}',
+            ikon: CupertinoIcons.xmark_circle_fill,
+            warna: Warna.merah,
+          ),
+        ],
         if (t['catatan_komplain'] != null) ...[
           const SizedBox(height: 12),
           KartuInfo(
@@ -173,17 +237,13 @@ class _TiketPageState extends State<TiketPage> {
             children: [for (final (i, e) in rincian.indexed) BarisInfo(e.$1, e.$2!, garis: i < rincian.length - 1)],
           ),
         ),
-        if (t['catatan_laporan'] != null || t['catatan_selesai'] != null) ...[
+        if (catatan.isNotEmpty) ...[
           const SizedBox(height: 24),
           Muncul(
             urutan: 3,
             child: _Grup(
               judul: 'Catatan',
-              children: [
-                if (t['catatan_laporan'] != null)
-                  BarisInfo('Inspeksi', t['catatan_laporan'], garis: t['catatan_selesai'] != null),
-                if (t['catatan_selesai'] != null) BarisInfo('Pengerjaan', t['catatan_selesai'], garis: false),
-              ],
+              children: [for (final (i, e) in catatan.indexed) BarisInfo(e.$1, e.$2!, garis: i < catatan.length - 1)],
             ),
           ),
         ],
@@ -243,7 +303,13 @@ class _TiketPageState extends State<TiketPage> {
         TombolSekunder(
           label: t['pengerjaan'] == 'Mandiri' ? 'Serahkan ke TSA' : 'Kerjakan Mandiri',
           ikon: CupertinoIcons.arrow_right_arrow_left,
-          onPressed: () => _ubahPengerjaan(t['pengerjaan'] == 'Mandiri' ? 'TSA' : 'Mandiri'),
+          onPressed: t['pengerjaan'] == 'Mandiri' ? _serahkanKeTsa : _kerjakanMandiri,
+        ),
+      if (t['bisa_ajukan_pembatalan'] == true)
+        TombolSekunder(
+          label: 'Ajukan Pembatalan ke TSA',
+          ikon: CupertinoIcons.arrow_uturn_left,
+          onPressed: _ajukanPembatalan,
         ),
     ];
     if (tombol.isEmpty) return null;
@@ -486,14 +552,27 @@ class _KolomTanggal extends StatelessWidget {
   );
 }
 
-class _LembarKomplain extends StatefulWidget {
-  const _LembarKomplain();
+/// Lembar isian alasan wajib; mengembalikan teks alasan lewat Navigator.
+class _LembarAlasan extends StatefulWidget {
+  final String judul;
+  final String keterangan;
+  final String label;
+  final String tombol;
+  final Color warna;
+
+  const _LembarAlasan({
+    required this.judul,
+    required this.keterangan,
+    required this.label,
+    required this.tombol,
+    required this.warna,
+  });
 
   @override
-  State<_LembarKomplain> createState() => _LembarKomplainState();
+  State<_LembarAlasan> createState() => _LembarAlasanState();
 }
 
-class _LembarKomplainState extends State<_LembarKomplain> {
+class _LembarAlasanState extends State<_LembarAlasan> {
   final _alasan = TextEditingController();
 
   @override
@@ -509,26 +588,27 @@ class _LembarKomplainState extends State<_LembarKomplain> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('Ajukan Komplain', style: Teks.judul),
+        Text(widget.judul, style: Teks.judul),
         const SizedBox(height: 4),
-        const Text('Tiket dikembalikan ke TSA untuk dikerjakan ulang.', style: Teks.keterangan),
+        Text(widget.keterangan, style: Teks.keterangan),
         const SizedBox(height: 16),
         TextField(
           controller: _alasan,
           maxLines: 3,
           autofocus: true,
           style: Teks.isi,
-          decoration: dekorasiInput('Alasan komplain', CupertinoIcons.text_bubble),
+          maxLength: 500,
+          decoration: dekorasiInput(widget.label, CupertinoIcons.text_bubble),
         ),
         const SizedBox(height: 20),
         TombolSimpan(
           loading: false,
-          label: 'Kirim Komplain',
-          warna: Warna.merah,
+          label: widget.tombol,
+          warna: widget.warna,
           onPressed: () {
             final alasan = _alasan.text.trim();
             if (alasan.isEmpty) {
-              showPesan(context, 'Tulis alasan komplain.', error: true);
+              showPesan(context, 'Tulis alasannya dulu.', error: true);
               return;
             }
             Navigator.pop(context, alasan);
