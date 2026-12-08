@@ -4,7 +4,7 @@ import 'package:tunassiakanugrah/core/api.dart';
 import 'package:tunassiakanugrah/core/motion.dart';
 import 'package:tunassiakanugrah/core/theme.dart';
 import 'package:tunassiakanugrah/core/validators.dart';
-import 'package:tunassiakanugrah/supervisor/ui.dart';
+import 'package:tunassiakanugrah/core/ui.dart';
 
 /// Daftar akun inspektor perusahaan: tambah, ubah, dan hapus.
 class InspektorPage extends StatefulWidget {
@@ -55,15 +55,13 @@ class _InspektorPageState extends State<InspektorPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Warna.latar,
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: 'tambah-inspektor',
-        onPressed: () => _form(),
-        icon: const Icon(CupertinoIcons.person_add),
-        label: const Text('Tambah'),
-      ),
       body: Column(
         children: [
-          const JudulBesar('Inspektor', sub: 'Akun tim lapangan'),
+          JudulBesar(
+            'Inspektor',
+            sub: 'Akun tim lapangan',
+            aksi: TombolTambah(onTap: () => _form(), semantik: 'Tambah inspektor'),
+          ),
           Expanded(
             child: RefreshIndicator.adaptive(
               onRefresh: () async => _refresh(),
@@ -226,68 +224,81 @@ class _InspektorFormState extends State<_InspektorForm> {
 
   @override
   Widget build(BuildContext context) {
+    final nama = _username.text.trim();
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_ubah ? 'Ubah Inspektor' : 'Tambah Inspektor'),
-      ),
+      appBar: AppBar(title: Text(_ubah ? 'Ubah Inspektor' : 'Tambah Inspektor')),
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(Ukuran.tepi),
           children: [
-            Padding(
-              padding: const EdgeInsets.only(bottom: 14),
-              child: TextFormField(
-                controller: _username,
-                decoration: dekorasiInput(
-                  'Username (untuk login) *',
-                  Icons.person_outline,
-                ),
-                validator: validasiUsername,
+            Muncul(
+              child: Column(
+                children: [
+                  AvatarInisial(nama, radius: 40, warna: Warna.ungu),
+                  const SizedBox(height: 10),
+                  Text(
+                    _ubah ? 'Akun inspektor' : 'Akun inspektor baru',
+                    style: Teks.keterangan,
+                  ),
+                ],
               ),
             ),
-            Isian(
-              _email,
-              'Email',
-              Icons.email_outlined,
-              wajib: true,
-              keyboard: TextInputType.emailAddress,
-            ),
-            Isian(
-              _noHp,
-              'No. HP',
-              Icons.phone_outlined,
-              wajib: true,
-              keyboard: TextInputType.phone,
-            ),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 14),
-              child: TextFormField(
-                controller: _password,
-                obscureText: true,
-                decoration: dekorasiInput(
-                  _ubah ? 'Password baru (opsional)' : 'Password *',
-                  Icons.lock_outline,
-                ),
-                validator: (v) {
-                  if ((v ?? '').isEmpty) {
-                    return _ubah ? null : 'Password wajib diisi';
-                  }
-                  return v!.length < 8 ? 'Password minimal 8 karakter' : null;
-                },
+            const SizedBox(height: 24),
+            Muncul(
+              urutan: 1,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.only(left: 4, bottom: 10),
+                    child: Text('DATA AKUN', style: Teks.label),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: TextFormField(
+                      controller: _username,
+                      style: Teks.isi,
+                      onChanged: (_) => setState(() {}),
+                      decoration: dekorasiInput('Username (untuk login) *', CupertinoIcons.person),
+                      validator: validasiUsername,
+                    ),
+                  ),
+                  Isian(_email, 'Email', CupertinoIcons.mail, wajib: true, keyboard: TextInputType.emailAddress),
+                  Isian(_noHp, 'No. HP', CupertinoIcons.phone, wajib: true, keyboard: TextInputType.phone),
+                ],
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 20),
-              child: TextFormField(
-                controller: _konfirmasi,
-                obscureText: true,
-                decoration: dekorasiInput('Ulangi Password', Icons.lock_reset),
-                validator: (v) =>
-                    v != _password.text ? 'Password tidak sama' : null,
+            const SizedBox(height: 12),
+            Muncul(
+              urutan: 2,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.only(left: 4, bottom: 10),
+                    child: Text('PASSWORD', style: Teks.label),
+                  ),
+                  IsianSandi(
+                    _password,
+                    _ubah ? 'Password baru (opsional)' : 'Password *',
+                    validator: (v) => (v ?? '').isEmpty && _ubah ? null : validasiSandiBaru(v),
+                  ),
+                  IsianSandi(
+                    _konfirmasi,
+                    'Ulangi password',
+                    validator: (v) => v != _password.text ? 'Password tidak sama' : null,
+                  ),
+                  if (_ubah)
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 8),
+                      child: Text('Kosongkan bila password tidak diganti.', style: Teks.keterangan),
+                    ),
+                ],
               ),
             ),
-            TombolSimpan(loading: _loading, onPressed: _simpan),
+            const SizedBox(height: 12),
+            TombolSimpan(loading: _loading, onPressed: _simpan, label: _ubah ? 'Simpan Perubahan' : 'Buat Akun'),
           ],
         ),
       ),

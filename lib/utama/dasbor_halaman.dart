@@ -223,7 +223,7 @@ class _DasborHalamanState extends State<DasborHalaman> {
       CupertinoIcons.book_fill,
       'Modul',
       Warna.teal,
-      () => _buka(ModulHalaman()),
+      () => setState(() => _indeksTerpilih = 3),
     ),
     _AksiCepat(
       CupertinoIcons.bag_fill,
@@ -336,13 +336,15 @@ class _DasborHalamanState extends State<DasborHalaman> {
       case 0:
         return _buildBeranda();
       case 1:
-        return InventoryPage();
+        return const InventoryPage();
       case 2 when _supervisorUmum:
         return const LaporanPage();
       case 3 when _supervisorUmum:
         return const InspektorPage();
+      case 3:
+        return const ModulHalaman();
       case 4:
-        return KelolaAkunPage();
+        return const KelolaAkunPage();
       default:
         return const SizedBox.shrink();
     }
@@ -350,10 +352,6 @@ class _DasborHalamanState extends State<DasborHalaman> {
 
   Future<void> _onNavTap(int index) async {
     if (!_supervisorUmum && index == 2) return _scan();
-    if (!_supervisorUmum && index == 3) {
-      await _buka(ModulHalaman());
-      return;
-    }
     if (index == 0 && _indeksTerpilih != 0) _muatRingkasan();
     setState(() => _indeksTerpilih = index);
   }

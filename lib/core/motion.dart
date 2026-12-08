@@ -339,11 +339,20 @@ class JudulBesar extends StatelessWidget {
   final String? sub;
   final Widget? aksi;
 
-  const JudulBesar(this.judul, {super.key, this.sub, this.aksi});
+  /// Isi 0 di kiri-kanan bila induknya sudah memberi jarak tepi.
+  final EdgeInsetsGeometry padding;
+
+  const JudulBesar(
+    this.judul, {
+    super.key,
+    this.sub,
+    this.aksi,
+    this.padding = const EdgeInsets.fromLTRB(Ukuran.tepi, 12, Ukuran.tepi, 8),
+  });
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(Ukuran.tepi, 12, Ukuran.tepi, 8),
+    padding: padding,
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [

@@ -6,17 +6,17 @@ The app is a Flutter project. `lib/main.dart` loads configuration, checks the sa
 |---|---|
 | `lib/auth/` | Onboarding, login, and registration screens. |
 | `lib/utama/` | Signed-in dashboard, inventory, notifications, account pages, and company information. |
-| `lib/pemeliharaan/` | SOP pages, QR scanning, and inspection reports. |
-| `lib/supervisor/` | Supervisor umum screens: barang form and QR dialog, inspektor accounts, report validation, company identity, and their shared form widgets. |
-| `lib/pemeliharaan/widgets/` | Inspection preview, scanner overlay, and APAR/Hydrant form fields. |
+| `lib/pemeliharaan/` | Modul tab and SOP checklists, QR scanning, and inspection reports. |
+| `lib/supervisor/` | Supervisor umum screens: barang form and QR sheet, inspektor accounts, report validation, and company identity. |
+| `lib/pemeliharaan/widgets/` | Inspection preview and scanner overlay. |
 | `lib/model/` | JSON-backed user, inventory, item, and dashboard summary models. |
 | `lib/config/` | Environment access through `Env.baseUrl`. |
-| `lib/core/` | `Api` HTTP client, `Session` storage, date formatting, the app theme (`theme.dart`), and motion components (`motion.dart`). |
-| `lib/widgets/common/` | Shared information dialog and gradient button. |
+| `lib/core/` | `Api` HTTP client, `Session` storage, date formatting, the app theme (`theme.dart`), motion components (`motion.dart`), and shared UI components (`ui.dart`). |
+| `lib/widgets/common/` | `InfoDialog` alerts used by the scanner. |
 | `test/` | Flutter widget tests. |
 | `android/`, `ios/`, `web/`, `windows/`, `macos/`, `linux/` | Flutter platform runners and native project settings. |
 
-Feature screens own most of their HTTP requests and loading/error state. Shared presentation widgets live beside their feature or under `lib/widgets/common/`.
+Feature screens own most of their HTTP requests and loading/error state. Shared presentation widgets live in `lib/core/ui.dart`, beside their feature, or under `lib/widgets/common/`.
 
 ## Visual style
 
@@ -31,5 +31,16 @@ The app follows a clean iOS-like style. `temaAplikasi()` in `lib/core/theme.dart
 | `KartuIos`, `IkonKotak` | White rounded card with a soft shadow, and a tinted icon tile. |
 | `NavKaca` | Floating blurred tab bar with a sliding active pill. |
 | `JudulBesar`, `JudulBagian` | Large page title and section header. |
+
+`lib/core/ui.dart` holds shared screen pieces:
+
+| Component | Use |
+|---|---|
+| `showPesan`, `jalankan`, `konfirmasi` | Toast at the top of the root overlay (visible above sheets and dialogs), API call with error handling, and Cupertino confirm dialog. |
+| `dekorasiInput`, `Isian`, `IsianSandi`, `validasiSandiBaru` | Text fields, password field with show/hide, and the 8-character rule. |
+| `TombolSimpan`, `TombolSekunder` | Primary button with loading state, and outlined secondary button. |
+| `GrupIos`, `BarisMenu`, `BarisInfo` | Grouped settings-style list, tappable row, and label/value row. |
+| `PilihanPil` | Single-choice pills, optionally colored per option (for example `Warna.kondisi`). |
+| `KartuInfo`, `AvatarInisial`, `KeadaanKosong` | Hint card, initials avatar, and empty or error state. |
 
 Open pages with `CupertinoPageRoute` so they slide in and support swipe-back.

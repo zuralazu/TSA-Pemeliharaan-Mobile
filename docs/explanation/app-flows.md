@@ -4,6 +4,8 @@
 
 `main()` loads `.env` and starts `AplikasiSaya`. The root widget reads `user_data` and `login_timestamp` from `SharedPreferences`. A session younger than 15 minutes opens `DasborHalaman`; otherwise, the app clears expired session keys and checks `intro_seen`. A new unauthenticated installation sees a four-page introduction with a local Lottie fire and QR scan animation, equipment inventory, QR inspections, and inspection reports. The last page offers Register and Login. Choosing either action or skipping the intro stores `intro_seen`; later unauthenticated launches open the Register/Login entry page directly. Register collects the company's identity and logo in the first step, then supervisor credentials in the second, and submits multipart data (`nama_instansi`, `lokasi_instansi`, `no_hp`, `nama_kontak`, `foto_instansi`) to `${Env.baseUrl}/api/register`. The backend always creates a `supervisor_umum` account. A successful registration returns to Login. Login and Register each link to the other. Login posts credentials to `/api/login-android`, stores the returned user (including its `perusahaan` identity) and token through `Session`, and opens the dashboard. Only `supervisor_umum` and `inspektor` accounts can log in to the app.
 
+New passwords (registration, inspektor accounts, password change) need at least 8 characters; the backend enforces this through `User::PASSWORD_RULES`. Changing a password from Profil sends the current password as `current_password`. Logout calls `Session.keluar()`, which revokes the token through `/api/logout` and removes only the session keys, so the intro does not show again.
+
 ## Roles and company data
 
 The app is sold to outside companies. A company registers as one `supervisor_umum` account, then creates `inspektor` accounts for its staff. The backend limits every barang, QR code, report, and notification to the logged-in user's company. Internal PT Tunas Siak Anugrah inspectors have no company; they see PT TSA equipment, and the TSA web validates their reports.
@@ -21,13 +23,13 @@ Supervisor umum screens live in `lib/supervisor/`. "Tentang Perusahaan" shows th
 
 ## Dashboard and inventory
 
-The dashboard loads the saved user and requests the equipment summary. Its quick actions depend on the role. Its bottom navigation switches between the dashboard, inventory, and account views. Other navigation slots open QR scanning and the SOP module pages. The inventory list requests `/api/barangs`, filters by name or identification number, and opens an item detail page. The detail page loads equipment data and the latest inspection.
+The dashboard loads the saved user and requests the equipment summary. Its quick actions depend on the role. Its bottom navigation switches between tabs; for an inspektor, Scan opens the QR scanner and Modul is a tab with SOP checklists. The inventory list requests `/api/barangs`, filters by name or identification number, and opens an item detail page. The detail page loads equipment data and the latest inspection.
 
 ## QR inspection
 
-The scanner reads an equipment identifier, checks the saved role, and requests the matching item. The preview offers inspection only when the backend says the inspection is due. The report form loads the latest report and submits the common report fields, APAR or Hydrant fields, and an optional photo as multipart data. On success, it returns to the dashboard.
+The scanner reads an equipment identifier, checks the saved role, and requests the matching item. The preview offers inspection only when the backend says the inspection is due; a unit whose latest report was rejected is due again. The report form shows the latest report as a reference only, with the supervisor's rejection note when it was rejected; it does not prefill answers, so every inspection is checked again. It tracks how many required fields are filled and submits the common report fields, APAR or Hydrant component fields, and an optional photo as multipart data. On success, it returns to the dashboard.
 
-The SOP module pages are a separate reference flow. They show hard-coded APAR or Hydrant steps and do not submit inspection reports.
+The Modul tab is a separate reference flow. It shows hard-coded APAR or Hydrant steps as a checklist that resets when closed, and does not submit inspection reports.
 
 ## Development-only transport behavior
 

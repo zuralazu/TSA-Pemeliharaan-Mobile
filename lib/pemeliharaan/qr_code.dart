@@ -1,12 +1,10 @@
 // lib/pemeliharaan/qr_code.dart
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
-import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:tunassiakanugrah/config/env.dart';
+import 'package:tunassiakanugrah/core/api.dart';
+import 'package:tunassiakanugrah/core/session.dart';
 import 'package:tunassiakanugrah/pemeliharaan/widgets/preview_barang_dialog.dart';
 import 'package:tunassiakanugrah/pemeliharaan/widgets/qr_scanner_overlay.dart';
 import 'package:tunassiakanugrah/widgets/common/info_dialog.dart';
@@ -15,7 +13,7 @@ class QrCodeHalaman extends StatefulWidget {
   const QrCodeHalaman({super.key});
 
   @override
-  _QrCodeHalamanState createState() => _QrCodeHalamanState();
+  State<QrCodeHalaman> createState() => _QrCodeHalamanState();
 }
 
 class _QrCodeHalamanState extends State<QrCodeHalaman>
@@ -107,56 +105,36 @@ class _QrCodeHalamanState extends State<QrCodeHalaman>
     await _scannerController.stop();
 
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final token = prefs.getString('access_token');
-      final userData = jsonDecode(prefs.getString('user_data') ?? '{}');
-      final role = (userData['role'] ?? '').toString().toLowerCase();
-
-      // 🔒 Validasi role
-      if (role != 'inspektor') {
-        await InfoDialog.showAccessDenied(
-          context,
-          'Hanya INSPEKTOR yang dapat melakukan inspeksi.',
-        );
+      final user = await Session.user();
+      if (!mounted) return;
+      if ((user?.role ?? '').toLowerCase() != 'inspektor') {
+        await InfoDialog.showAccessDenied(context, 'Hanya inspektor yang dapat melakukan inspeksi.');
         return;
       }
 
-      final response = await http.get(
-        Uri.parse('${Env.baseUrl}/api/barang/${Uri.encodeComponent(parsed)}'),
-        headers: {
-          'Authorization': 'Bearer $token',
-          'Accept': 'application/json',
-        },
-      );
-
-      if (response.statusCode != 200) {
-        await InfoDialog.showError(context, 'Barang atau QR tidak dikenali.');
-        return;
-      }
-
-      final body = jsonDecode(response.body);
-      final data = body['data'];
-      final inspectionStatus = data['inspection_status'];
-
-      if (data == null) {
+      final data = (await Api.get('barang/${Uri.encodeComponent(parsed)}'))['data'];
+      if (!mounted) return;
+      if (data is! Map<String, dynamic>) {
         await InfoDialog.showError(context, 'Barang tidak ditemukan.');
         return;
       }
 
-      final tipe = (data['tipe_barang_kategori'] ?? '')
-          .toString()
-          .toUpperCase();
+      final tipe = (data['tipe_barang_kategori'] ?? '').toString().toUpperCase();
       if (tipe != 'APAR' && tipe != 'HYDRANT') {
-        await InfoDialog.showError(context, 'Barang bukan APAR atau HYDRANT.');
+        await InfoDialog.showError(context, 'Barang bukan APAR atau Hydrant.');
         return;
       }
 
-      await _showPreviewBarangDialog(data, parsed, inspectionStatus);
-    } catch (e) {
-      await InfoDialog.showError(context, 'Terjadi kesalahan: $e');
+      await _showPreviewBarangDialog(data, parsed, Map<String, dynamic>.from(data['inspection_status'] ?? {}));
+    } on ApiException catch (e) {
+      if (mounted) await InfoDialog.showError(context, e.message);
+    } catch (_) {
+      if (mounted) await InfoDialog.showError(context, 'Tidak dapat terhubung ke server. Coba lagi.');
     } finally {
-      if (mounted) setState(() => _isDetecting = false);
-      await _scannerController.start();
+      if (mounted) {
+        setState(() => _isDetecting = false);
+        await _scannerController.start();
+      }
     }
   }
 

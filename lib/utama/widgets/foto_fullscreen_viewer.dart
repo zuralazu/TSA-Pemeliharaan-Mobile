@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 class FotoFullscreenViewer extends StatelessWidget {
@@ -12,8 +13,7 @@ class FotoFullscreenViewer extends StatelessWidget {
         opaque: false,
         barrierColor: Colors.black87,
         pageBuilder: (_, __, ___) => FotoFullscreenViewer(url: url),
-        transitionsBuilder: (_, anim, __, child) =>
-            FadeTransition(opacity: anim, child: child),
+        transitionsBuilder: (_, anim, __, child) => FadeTransition(opacity: anim, child: child),
       ),
     );
   }
@@ -31,16 +31,10 @@ class FotoFullscreenViewer extends StatelessWidget {
               child: Image.network(
                 url,
                 fit: BoxFit.contain,
-                errorBuilder: (_, __, ___) => const Icon(
-                  Icons.broken_image_rounded,
-                  color: Colors.white54,
-                  size: 48,
-                ),
+                errorBuilder: (_, __, ___) => const Icon(CupertinoIcons.photo, color: Colors.white54, size: 48),
                 loadingBuilder: (context, child, progress) {
                   if (progress == null) return child;
-                  return const Center(
-                    child: CircularProgressIndicator(color: Colors.white),
-                  );
+                  return const Center(child: CupertinoActivityIndicator(color: Colors.white, radius: 14));
                 },
               ),
             ),
@@ -49,10 +43,14 @@ class FotoFullscreenViewer extends StatelessWidget {
             top: 8,
             right: 8,
             child: SafeArea(
-              child: IconButton(
-                icon: const Icon(Icons.close_rounded,
-                    color: Colors.white, size: 28),
+              child: CupertinoButton(
+                padding: const EdgeInsets.all(8),
                 onPressed: () => Navigator.of(context).pop(),
+                child: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), shape: BoxShape.circle),
+                  child: const Icon(CupertinoIcons.xmark, color: Colors.white, size: 20),
+                ),
               ),
             ),
           ),

@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:tunassiakanugrah/core/theme.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:tunassiakanugrah/core/api.dart';
+import 'package:tunassiakanugrah/core/motion.dart';
 import 'package:tunassiakanugrah/supervisor/qr_dialog.dart';
-import 'package:tunassiakanugrah/supervisor/ui.dart';
+import 'package:tunassiakanugrah/core/ui.dart';
 
 /// Tambah atau ubah barang APAR/HYDRANT perusahaan. Field mengikuti form
 /// barang di web. Backend membuat satu QR per unit ("{id}-001", ...), lalu QR
@@ -114,133 +115,136 @@ class _BarangFormPageState extends State<BarangFormPage> {
     if (mounted) Navigator.pop(context, true);
   }
 
-  Widget _pilihan(
-    String label,
-    IconData icon,
-    List<String> opsi,
-    String? nilai,
-    ValueChanged<String?>? onChanged,
-  ) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: DropdownButtonFormField<String>(
-        value: nilai,
-        decoration: dekorasiInput(label, icon),
-        items: opsi
-            .map((o) => DropdownMenuItem(value: o, child: Text(o)))
-            .toList(),
-        onChanged: onChanged == null
-            ? null
-            : (v) => setState(() => onChanged(v)),
-      ),
-    );
-  }
+  Widget _bagian(String judul, List<Widget> isi, {int urutan = 0}) => Muncul(
+        urutan: urutan,
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(left: 4, bottom: 10),
+                child: Text(judul.toUpperCase(), style: Teks.label),
+              ),
+              ...isi,
+            ],
+          ),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
+    final hydrant = _kategoriTerpilih == 'HYDRANT';
     return Scaffold(
       appBar: AppBar(title: Text(_ubah ? 'Ubah Barang' : 'Tambah Barang')),
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(Ukuran.tepi),
           children: [
-            // Kategori menentukan awalan ID barang, jadi tidak bisa diubah setelah dibuat.
-            _pilihan(
-              'Kategori *',
-              Icons.category_outlined,
-              _kategori,
-              _kategoriTerpilih,
-              _ubah
-                  ? null
-                  : (v) {
-                      _kategoriTerpilih = v!;
-                      _jenisTerpilih = null;
-                      _mediaTerpilih = null;
-                    },
-            ),
-            Isian(
-              _isian['nama_barang']!,
-              'Nama Barang',
-              Icons.inventory_2_outlined,
-              wajib: true,
-            ),
-            _pilihan(
-              'Jenis Barang',
-              Icons.label_outline,
-              _opsi(_jenis[_kategoriTerpilih]!, _jenisTerpilih),
-              _jenisTerpilih,
-              (v) => _jenisTerpilih = v,
-            ),
-            _pilihan(
-              'Media',
-              Icons.science_outlined,
-              _opsi(_media[_kategoriTerpilih]!, _mediaTerpilih),
-              _mediaTerpilih,
-              (v) => _mediaTerpilih = v,
-            ),
-            Isian(_isian['merek_barang']!, 'Merek', Icons.sell_outlined),
-            Isian(
-              _isian['ukuran_barang']!,
-              'Ukuran (mis. 3Kg, 2.5 inch)',
-              Icons.straighten,
-            ),
-            Isian(
-              _isian['berat_barang']!,
-              'Berat (kg)',
-              Icons.scale_outlined,
-              keyboard: const TextInputType.numberWithOptions(decimal: true),
-            ),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: 14),
-                    child: TextFormField(
-                      controller: _jumlah,
-                      keyboardType: TextInputType.number,
-                      decoration: dekorasiInput('Jumlah *', Icons.numbers),
-                      validator: (v) {
-                        final n = int.tryParse(v?.trim() ?? '');
-                        if (n == null || n < 1) return 'Minimal 1';
-                        if (n > 100) return 'Maksimal 100';
-                        final lama = widget.barang?['jumlah_barang'];
-                        if (lama is int && n < lama) {
-                          return 'Tidak bisa dikurangi';
-                        }
-                        return null;
+            _bagian('Kategori', [
+              // Kategori menentukan awalan ID barang, jadi tidak bisa diubah setelah dibuat.
+              IgnorePointer(
+                ignoring: _ubah,
+                child: Opacity(
+                  opacity: _ubah ? 0.6 : 1,
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: CupertinoSlidingSegmentedControl<String>(
+                      groupValue: _kategoriTerpilih,
+                      backgroundColor: Warna.isian,
+                      padding: const EdgeInsets.all(3),
+                      children: const {
+                        'APAR': _Segmen(CupertinoIcons.flame_fill, 'APAR'),
+                        'HYDRANT': _Segmen(CupertinoIcons.drop_fill, 'Hydrant'),
                       },
+                      onValueChanged: (v) => setState(() {
+                        _kategoriTerpilih = v!;
+                        _jenisTerpilih = null;
+                        _mediaTerpilih = null;
+                      }),
                     ),
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Isian(
-                    _isian['satuan']!,
-                    'Satuan',
-                    Icons.straighten_outlined,
-                  ),
-                ),
-              ],
-            ),
-            _pilihan(
-              'Kondisi',
-              Icons.health_and_safety_outlined,
-              _opsi(_kondisiDasar, _kondisiTerpilih),
-              _kondisiTerpilih,
-              (v) => _kondisiTerpilih = v!,
-            ),
-            Isian(_isian['lokasi']!, 'Lokasi Penempatan', Icons.place_outlined),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 16),
-              child: Text(
-                _ubah
-                    ? 'Menambah jumlah akan membuat QR untuk unit barunya.'
-                    : 'ID barang dan satu QR per unit dibuat otomatis setelah disimpan.',
-                style: TextStyle(color: Warna.teksSekunder, fontSize: 12),
               ),
+              if (_ubah) ...[
+                const SizedBox(height: 8),
+                const Text('Kategori tidak bisa diubah karena menjadi bagian ID barang.', style: Teks.keterangan),
+              ],
+            ]),
+            _bagian('Identitas Alat', urutan: 1, [
+              Isian(_isian['nama_barang']!, 'Nama Barang', CupertinoIcons.cube_box, wajib: true),
+              Isian(_isian['merek_barang']!, 'Merek', CupertinoIcons.tag),
+              const SizedBox(height: 4),
+              PilihanPil(
+                judul: 'Jenis',
+                opsi: _opsi(_jenis[_kategoriTerpilih]!, _jenisTerpilih),
+                nilai: _jenisTerpilih,
+                warna: hydrant ? Warna.aksen : Warna.merah,
+                onChanged: (v) => setState(() => _jenisTerpilih = v),
+              ),
+              PilihanPil(
+                judul: 'Media',
+                opsi: _opsi(_media[_kategoriTerpilih]!, _mediaTerpilih),
+                nilai: _mediaTerpilih,
+                warna: hydrant ? Warna.aksen : Warna.merah,
+                onChanged: (v) => setState(() => _mediaTerpilih = v),
+              ),
+            ]),
+            _bagian('Spesifikasi', urutan: 2, [
+              Isian(_isian['ukuran_barang']!, 'Ukuran (mis. 3Kg, 2.5 inch)', CupertinoIcons.resize),
+              Isian(
+                _isian['berat_barang']!,
+                'Berat (kg)',
+                CupertinoIcons.gauge,
+                keyboard: const TextInputType.numberWithOptions(decimal: true),
+              ),
+            ]),
+            _bagian('Jumlah & Penempatan', urutan: 3, [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: TextFormField(
+                        controller: _jumlah,
+                        keyboardType: TextInputType.number,
+                        style: Teks.isi,
+                        decoration: dekorasiInput('Jumlah *', CupertinoIcons.number),
+                        validator: (v) {
+                          final n = int.tryParse(v?.trim() ?? '');
+                          if (n == null || n < 1) return 'Minimal 1';
+                          if (n > 100) return 'Maksimal 100';
+                          final lama = widget.barang?['jumlah_barang'];
+                          if (lama is int && n < lama) return 'Tidak bisa dikurangi';
+                          return null;
+                        },
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(child: Isian(_isian['satuan']!, 'Satuan', CupertinoIcons.square_stack_3d_up)),
+                ],
+              ),
+              Isian(_isian['lokasi']!, 'Lokasi Penempatan', CupertinoIcons.location),
+              const SizedBox(height: 4),
+              PilihanPil(
+                judul: 'Kondisi',
+                opsi: _opsi(_kondisiDasar, _kondisiTerpilih),
+                nilai: _kondisiTerpilih,
+                warnaOpsi: Warna.kondisi,
+                bisaKosong: false,
+                onChanged: (v) => setState(() => _kondisiTerpilih = v!),
+              ),
+            ]),
+            KartuInfo(
+              _ubah
+                  ? 'Menambah jumlah akan membuat QR untuk unit barunya. Jumlah tidak bisa dikurangi.'
+                  : 'ID barang dan satu QR per unit dibuat otomatis setelah disimpan.',
+              ikon: CupertinoIcons.qrcode,
             ),
+            const SizedBox(height: 20),
             TombolSimpan(
               loading: _loading,
               onPressed: _simpan,
@@ -251,4 +255,20 @@ class _BarangFormPageState extends State<BarangFormPage> {
       ),
     );
   }
+}
+
+class _Segmen extends StatelessWidget {
+  final IconData ikon;
+  final String teks;
+
+  const _Segmen(this.ikon, this.teks);
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [Icon(ikon, size: 16), const SizedBox(width: 6), Text(teks, style: Teks.isi)],
+        ),
+      );
 }

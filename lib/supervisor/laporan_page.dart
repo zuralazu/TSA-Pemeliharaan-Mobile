@@ -4,7 +4,7 @@ import 'package:tunassiakanugrah/core/api.dart';
 import 'package:tunassiakanugrah/core/motion.dart';
 import 'package:tunassiakanugrah/core/theme.dart';
 import 'package:tunassiakanugrah/core/utils/date_formatter.dart';
-import 'package:tunassiakanugrah/supervisor/ui.dart';
+import 'package:tunassiakanugrah/core/ui.dart';
 
 /// Riwayat laporan inspeksi dari inspektor perusahaan. Laporan "Pending"
 /// bisa diterima atau ditolak oleh supervisor umum.

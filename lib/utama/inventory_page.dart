@@ -5,6 +5,7 @@ import 'package:tunassiakanugrah/core/api.dart';
 import 'package:tunassiakanugrah/core/motion.dart';
 import 'package:tunassiakanugrah/core/session.dart';
 import 'package:tunassiakanugrah/core/theme.dart';
+import 'package:tunassiakanugrah/core/ui.dart';
 import 'package:tunassiakanugrah/model/inventory_item.dart';
 import 'package:tunassiakanugrah/supervisor/barang_form_page.dart';
 import 'package:tunassiakanugrah/utama/inventory_detail_page.dart';
@@ -46,16 +47,11 @@ class _InventoryPageState extends State<InventoryPage> {
     } on ApiException catch (e) {
       if (!mounted) return;
       if (e.unauthenticated) {
-        Navigator.pushReplacement(
-          context,
-          CupertinoPageRoute(builder: (_) => LoginPage()),
-        );
+        Navigator.pushReplacement(context, CupertinoPageRoute(builder: (_) => LoginPage()));
         return;
       }
       setState(() => _isLoading = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal memuat data barang: ${e.message}')),
-      );
+      showPesan(context, 'Gagal memuat data barang: ${e.message}', error: true);
     } catch (_) {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -64,11 +60,8 @@ class _InventoryPageState extends State<InventoryPage> {
   List<InventoryItem> get _tampil {
     final q = _cari.toLowerCase();
     return _items.where((item) {
-      final cocokFilter =
-          _filter == 'Semua' || item.tipeKategori.toUpperCase() == _filter;
-      final cocokCari =
-          item.namaBarang.toLowerCase().contains(q) ||
-          item.nomorIdentifikasi.toLowerCase().contains(q);
+      final cocokFilter = _filter == 'Semua' || item.tipeKategori.toUpperCase() == _filter;
+      final cocokCari = item.namaBarang.toLowerCase().contains(q) || item.nomorIdentifikasi.toLowerCase().contains(q);
       return cocokFilter && cocokCari;
     }).toList();
   }
@@ -77,19 +70,13 @@ class _InventoryPageState extends State<InventoryPage> {
   Future<void> _bukaDetail(InventoryItem item) async {
     final berubah = await Navigator.push<bool>(
       context,
-      CupertinoPageRoute(
-        builder: (_) =>
-            InventoryDetailPage(nomorIdentifikasi: item.nomorIdentifikasi),
-      ),
+      CupertinoPageRoute(builder: (_) => InventoryDetailPage(nomorIdentifikasi: item.nomorIdentifikasi)),
     );
     if (berubah == true) fetchBarangs();
   }
 
   Future<void> _tambah() async {
-    final berubah = await Navigator.push<bool>(
-      context,
-      CupertinoPageRoute(builder: (_) => const BarangFormPage()),
-    );
+    final berubah = await Navigator.push<bool>(context, CupertinoPageRoute(builder: (_) => const BarangFormPage()));
     if (berubah == true) fetchBarangs();
   }
 
@@ -98,17 +85,6 @@ class _InventoryPageState extends State<InventoryPage> {
     final tampil = _tampil;
     return Scaffold(
       backgroundColor: Warna.latar,
-      floatingActionButton: _supervisorUmum
-          ? Tekan(
-              onTap: _tambah,
-              child: FloatingActionButton.extended(
-                heroTag: 'tambah-barang',
-                onPressed: _tambah,
-                icon: const Icon(CupertinoIcons.add),
-                label: const Text('Tambah Barang'),
-              ),
-            )
-          : null,
       body: RefreshIndicator.adaptive(
         onRefresh: fetchBarangs,
         child: CustomScrollView(
@@ -117,16 +93,12 @@ class _InventoryPageState extends State<InventoryPage> {
               child: JudulBesar(
                 'Inventaris',
                 sub: _isLoading ? 'Memuat…' : '${_items.length} unit alat',
+                aksi: _supervisorUmum ? TombolTambah(onTap: _tambah, semantik: 'Tambah barang') : null,
               ),
             ),
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  Ukuran.tepi,
-                  8,
-                  Ukuran.tepi,
-                  12,
-                ),
+                padding: const EdgeInsets.fromLTRB(Ukuran.tepi, 8, Ukuran.tepi, 12),
                 child: Column(
                   children: [
                     CupertinoSearchTextField(
@@ -143,18 +115,9 @@ class _InventoryPageState extends State<InventoryPage> {
                         groupValue: _filter,
                         backgroundColor: Warna.isian,
                         children: const {
-                          'Semua': Padding(
-                            padding: EdgeInsets.symmetric(vertical: 6),
-                            child: Text('Semua'),
-                          ),
-                          'APAR': Padding(
-                            padding: EdgeInsets.symmetric(vertical: 6),
-                            child: Text('APAR'),
-                          ),
-                          'HYDRANT': Padding(
-                            padding: EdgeInsets.symmetric(vertical: 6),
-                            child: Text('Hydrant'),
-                          ),
+                          'Semua': Padding(padding: EdgeInsets.symmetric(vertical: 6), child: Text('Semua')),
+                          'APAR': Padding(padding: EdgeInsets.symmetric(vertical: 6), child: Text('APAR')),
+                          'HYDRANT': Padding(padding: EdgeInsets.symmetric(vertical: 6), child: Text('Hydrant')),
                         },
                         onValueChanged: (v) => setState(() => _filter = v!),
                       ),
@@ -178,22 +141,14 @@ class _InventoryPageState extends State<InventoryPage> {
               )
             else
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(
-                  Ukuran.tepi,
-                  4,
-                  Ukuran.tepi,
-                  110,
-                ),
+                padding: const EdgeInsets.fromLTRB(Ukuran.tepi, 4, Ukuran.tepi, 110),
                 sliver: SliverList.separated(
                   itemCount: tampil.length,
                   separatorBuilder: (_, __) => const SizedBox(height: 12),
                   itemBuilder: (_, i) => Muncul(
                     key: ValueKey('${_filter}_${tampil[i].nomorIdentifikasi}'),
                     urutan: i,
-                    child: _KartuAlat(
-                      item: tampil[i],
-                      onTap: () => _bukaDetail(tampil[i]),
-                    ),
+                    child: _KartuAlat(item: tampil[i], onTap: () => _bukaDetail(tampil[i])),
                   ),
                 ),
               ),
@@ -238,11 +193,7 @@ class _KartuAlat extends StatelessWidget {
                 const SizedBox(height: 3),
                 Row(
                   children: [
-                    const Icon(
-                      CupertinoIcons.qrcode,
-                      size: 13,
-                      color: Warna.teksSekunder,
-                    ),
+                    const Icon(CupertinoIcons.qrcode, size: 13, color: Warna.teksSekunder),
                     const SizedBox(width: 4),
                     Flexible(
                       child: Text(
@@ -259,11 +210,7 @@ class _KartuAlat extends StatelessWidget {
                   children: [
                     _Badge(hydrant ? 'Hydrant' : 'APAR', Warna.teksSekunder),
                     const SizedBox(width: 6),
-                    _Badge(
-                      item.kondisi ?? 'belum dicek',
-                      warnaKondisi,
-                      titik: true,
-                    ),
+                    _Badge(item.kondisi ?? 'belum dicek', warnaKondisi, titik: true),
                     if ((item.lokasi ?? '').isNotEmpty) ...[
                       const SizedBox(width: 6),
                       Flexible(
@@ -280,11 +227,7 @@ class _KartuAlat extends StatelessWidget {
               ],
             ),
           ),
-          const Icon(
-            CupertinoIcons.chevron_right,
-            size: 18,
-            color: Warna.teksTersier,
-          ),
+          const Icon(CupertinoIcons.chevron_right, size: 18, color: Warna.teksTersier),
         ],
       ),
     );
@@ -301,10 +244,7 @@ class _Badge extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-    decoration: BoxDecoration(
-      color: Warna.lembut(warna),
-      borderRadius: BorderRadius.circular(8),
-    ),
+    decoration: BoxDecoration(color: Warna.lembut(warna), borderRadius: BorderRadius.circular(8)),
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -318,11 +258,7 @@ class _Badge extends StatelessWidget {
         ],
         Text(
           teks,
-          style: Teks.keterangan.copyWith(
-            fontSize: 12,
-            color: warna,
-            fontWeight: FontWeight.w700,
-          ),
+          style: Teks.keterangan.copyWith(fontSize: 12, color: warna, fontWeight: FontWeight.w700),
         ),
       ],
     ),
@@ -341,17 +277,9 @@ class _Kosong extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const IkonKotak(
-            CupertinoIcons.cube_box,
-            warna: Warna.teksSekunder,
-            ukuran: 72,
-          ),
+          const IkonKotak(CupertinoIcons.cube_box, warna: Warna.teksSekunder, ukuran: 72),
           const SizedBox(height: 16),
-          Text(
-            pesan,
-            textAlign: TextAlign.center,
-            style: Teks.keterangan.copyWith(fontSize: 15),
-          ),
+          Text(pesan, textAlign: TextAlign.center, style: Teks.keterangan.copyWith(fontSize: 15)),
         ],
       ),
     ),

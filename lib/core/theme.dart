@@ -29,8 +29,8 @@ abstract final class Warna {
   /// Warna kondisi barang: baik = hijau, korosif/perlu cek = oranye, rusak = merah.
   static Color kondisi(String? kondisi) {
     final k = (kondisi ?? '').toLowerCase();
-    if (const ['baik', 'bagus', 'good', 'oke'].contains(k)) return hijau;
-    if (const ['rusak', 'bad', 'ditolak'].contains(k)) return merah;
+    if (const ['baik', 'bagus', 'good', 'oke', 'ok', 'diterima'].contains(k)) return hijau;
+    if (const ['rusak', 'bad', 'ditolak', 'stuck', 'macet'].contains(k)) return merah;
     if (k.isEmpty) return teksSekunder;
     return oranye;
   }
@@ -134,6 +134,10 @@ ThemeData temaAplikasi() {
         TargetPlatform.android: CupertinoPageTransitionsBuilder(),
         TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
       },
+    ),
+    // Tombol kembali berbentuk chevron ala iOS.
+    actionIconTheme: ActionIconThemeData(
+      backButtonIconBuilder: (_) => const Icon(CupertinoIcons.back, size: 26),
     ),
     appBarTheme: const AppBarTheme(
       backgroundColor: Warna.latar,

@@ -1,11 +1,14 @@
 import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tunassiakanugrah/core/api.dart';
 import 'package:tunassiakanugrah/model/user.dart';
 
 /// Data login yang disimpan di perangkat.
 class Session {
   Session._();
+
+  static const _kunci = ['user_data', 'access_token', 'login_timestamp'];
 
   static Future<User?> user() async {
     final json = (await SharedPreferences.getInstance()).getString('user_data');
@@ -26,5 +29,21 @@ class Session {
       'user_data',
       jsonEncode(User.fromJson({...userJson, 'access_token': current?.accessToken}).toJson()),
     );
+  }
+
+  /// Hapus data login dari perangkat; pengaturan lain (mis. intro) tetap.
+  static Future<void> hapus() async {
+    final prefs = await SharedPreferences.getInstance();
+    for (final k in _kunci) {
+      await prefs.remove(k);
+    }
+  }
+
+  /// Logout: cabut token di server (abaikan bila offline), lalu hapus sesi lokal.
+  static Future<void> keluar() async {
+    try {
+      await Api.post('logout').timeout(const Duration(seconds: 8));
+    } catch (_) {}
+    await hapus();
   }
 }

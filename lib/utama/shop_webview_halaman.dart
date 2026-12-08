@@ -1,16 +1,17 @@
 // lib/utama/shop_webview_halaman.dart
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:tunassiakanugrah/core/theme.dart';
+import 'package:tunassiakanugrah/core/ui.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
+/// Toko online TSA di dalam aplikasi. Tombol kembali menavigasi riwayat
+/// halaman web dulu sebelum menutup layar.
 class ShopWebViewHalaman extends StatefulWidget {
   final String url;
   final String title;
 
-  const ShopWebViewHalaman({
-    super.key,
-    this.url = 'https://tunassiakanugrah.com',
-    this.title = 'Shop',
-  });
+  const ShopWebViewHalaman({super.key, this.url = 'https://tunassiakanugrah.com', this.title = 'Shop'});
 
   @override
   State<ShopWebViewHalaman> createState() => _ShopWebViewHalamanState();
@@ -29,19 +30,17 @@ class _ShopWebViewHalamanState extends State<ShopWebViewHalaman> {
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setNavigationDelegate(
         NavigationDelegate(
-          onProgress: (progress) {
-            setState(() => _progress = progress / 100);
-          },
-          onPageStarted: (_) {
-            setState(() {
-              _isLoading = true;
-              _gagalMemuat = false;
-            });
-          },
-          onPageFinished: (_) {
-            setState(() => _isLoading = false);
-          },
-          onWebResourceError: (_) {
+          onProgress: (p) => mounted ? setState(() => _progress = p / 100) : null,
+          onPageStarted: (_) => mounted
+              ? setState(() {
+                  _isLoading = true;
+                  _gagalMemuat = false;
+                })
+              : null,
+          onPageFinished: (_) => mounted ? setState(() => _isLoading = false) : null,
+          onWebResourceError: (e) {
+            // Hanya kegagalan halaman utama yang menampilkan layar error.
+            if (e.isForMainFrame == false || !mounted) return;
             setState(() {
               _isLoading = false;
               _gagalMemuat = true;
@@ -52,87 +51,58 @@ class _ShopWebViewHalamanState extends State<ShopWebViewHalaman> {
       ..loadRequest(Uri.parse(widget.url));
   }
 
-  Future<bool> _handleBack() async {
+  Future<void> _kembali() async {
     if (await _controller.canGoBack()) {
-      _controller.goBack();
-      return false;
+      await _controller.goBack();
+    } else if (mounted) {
+      Navigator.pop(context);
     }
-    return true;
   }
 
   @override
   Widget build(BuildContext context) {
-    return WillPopScope(
-      onWillPop: _handleBack,
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _kembali();
+      },
       child: Scaffold(
-        backgroundColor: Colors.white,
+        backgroundColor: Warna.kartu,
         appBar: AppBar(
-          title: Text(
-            widget.title,
-            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 18),
-          ),
-          backgroundColor: Colors.white,
-          foregroundColor: const Color(0xFF1E293B),
-          elevation: 0,
-          bottom: PreferredSize(
-            preferredSize: const Size.fromHeight(1),
-            child: Container(color: const Color(0xFFE2E8F0), height: 1),
+          backgroundColor: Warna.kartu,
+          title: Text(widget.title),
+          leading: CupertinoButton(
+            padding: EdgeInsets.zero,
+            onPressed: _kembali,
+            child: const Icon(CupertinoIcons.back, size: 26),
           ),
           actions: [
-            IconButton(
-              icon: const Icon(Icons.refresh_rounded),
-              onPressed: () => _controller.reload(),
-            ),
+            CupertinoButton(onPressed: () => _controller.reload(), child: const Icon(CupertinoIcons.refresh, size: 22)),
           ],
-        ),
-        body: Stack(
-          children: [
-            if (_gagalMemuat)
-              _buildErrorState()
-            else
-              WebViewWidget(controller: _controller),
-            if (_isLoading && !_gagalMemuat)
-              LinearProgressIndicator(
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(2),
+            child: AnimatedOpacity(
+              duration: const Duration(milliseconds: 250),
+              opacity: _isLoading && !_gagalMemuat ? 1 : 0,
+              child: LinearProgressIndicator(
                 value: _progress == 0 ? null : _progress,
-                minHeight: 3,
+                minHeight: 2,
                 backgroundColor: Colors.transparent,
-                valueColor: AlwaysStoppedAnimation<Color>(Colors.blue.shade600),
+                color: Warna.aksen,
               ),
-          ],
+            ),
+          ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildErrorState() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24.0),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.wifi_off_rounded, size: 48, color: Colors.grey.shade400),
-            const SizedBox(height: 16),
-            const Text(
-              'Gagal memuat halaman',
-              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Periksa koneksi internet kamu, lalu coba lagi.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
-            ),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: () {
-                setState(() => _gagalMemuat = false);
-                _controller.reload();
-              },
-              child: const Text('Coba Lagi'),
-            ),
-          ],
-        ),
+        body: _gagalMemuat
+            ? KeadaanKosong(
+                icon: CupertinoIcons.wifi_slash,
+                pesan: 'Gagal memuat halaman. Periksa koneksi internet kamu, lalu coba lagi.',
+                onRetry: () {
+                  setState(() => _gagalMemuat = false);
+                  _controller.reload();
+                },
+              )
+            : WebViewWidget(controller: _controller),
       ),
     );
   }

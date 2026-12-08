@@ -9,6 +9,7 @@ import 'package:tunassiakanugrah/auth/onboarding_page.dart';
 import 'package:tunassiakanugrah/auth/intro_onboarding_page.dart';
 import 'package:tunassiakanugrah/utama/notifikasi_page.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:tunassiakanugrah/core/session.dart';
 import 'package:tunassiakanugrah/core/theme.dart';
 
 /// ⚠️ DEV ONLY SSL BYPASS
@@ -46,9 +47,7 @@ class AplikasiSaya extends StatelessWidget {
       if (selisih <= batasWaktu) {
         return DasborHalaman();
       } else {
-        await prefs.remove('user_data');
-        await prefs.remove('access_token');
-        await prefs.remove('login_timestamp');
+        await Session.hapus();
         return introSeen ? OnboardingPage() : const IntroOnboardingPage();
       }
     } else {
