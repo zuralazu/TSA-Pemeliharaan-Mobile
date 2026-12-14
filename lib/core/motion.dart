@@ -218,7 +218,10 @@ class ItemNav {
   final IconData ikonAktif;
   final String label;
 
-  const ItemNav(this.ikon, this.ikonAktif, this.label);
+  /// Angka di titik merah pada ikon; 0 berarti tidak ada badge.
+  final int badge;
+
+  const ItemNav(this.ikon, this.ikonAktif, this.label, {this.badge = 0});
 }
 
 /// Tab bar melayang berefek kaca (blur) dengan pill aktif yang bergeser.
@@ -312,10 +315,15 @@ class _ItemNavKaca extends StatelessWidget {
           scale: aktif ? 1.12 : 1,
           duration: Gerak.sedang,
           curve: Gerak.pegas,
-          child: Icon(
-            aktif ? item.ikonAktif : item.ikon,
-            color: warna,
-            size: 24,
+          child: Badge(
+            isLabelVisible: item.badge > 0,
+            label: Text(item.badge > 99 ? '99+' : '${item.badge}'),
+            backgroundColor: Warna.merah,
+            child: Icon(
+              aktif ? item.ikonAktif : item.ikon,
+              color: warna,
+              size: 24,
+            ),
           ),
         ),
         const SizedBox(height: 2),

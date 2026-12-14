@@ -2,7 +2,7 @@
 
 ## Startup and login
 
-`main()` loads `.env` and starts `AplikasiSaya`. The root widget reads `user_data` and `login_timestamp` from `SharedPreferences`. A session younger than 15 minutes opens `DasborHalaman`; otherwise, the app clears expired session keys and checks `intro_seen`. A new unauthenticated installation sees a four-page introduction with a local Lottie fire and QR scan animation, equipment inventory, QR inspections, and inspection reports. The last page offers Register and Login. Choosing either action or skipping the intro stores `intro_seen`; later unauthenticated launches open the Register/Login entry page directly. Register collects the company's identity and logo in the first step, then supervisor credentials in the second, and submits multipart data (`nama_instansi`, `lokasi_instansi`, `no_hp`, `nama_kontak`, `foto_instansi`) to `${Env.baseUrl}/api/register`. The backend always creates a `supervisor_umum` account. A successful registration returns to Login. Login and Register each link to the other. Login posts credentials to `/api/login-android`, stores the returned user (including its `perusahaan` identity) and token through `Session`, and opens the dashboard. Only `supervisor_umum` and `inspektor` accounts can log in to the app.
+`main()` loads `.env` and starts `AplikasiSaya`. The root widget reads `user_data` and `login_timestamp` from `SharedPreferences`. A session younger than 15 minutes opens `DasborHalaman`; otherwise, the app clears expired session keys and checks `intro_seen`. A new unauthenticated installation sees a four-page introduction with a local Lottie fire and QR scan animation, equipment inventory, QR inspections, and inspection reports. The last page offers Register and Login. Choosing either action or skipping the intro stores `intro_seen`; later unauthenticated launches open the Register/Login entry page directly. Register collects the company's identity and logo in the first step, then the supervisor's password in the second (the company email is the login; the backend derives the display username from it), and submits multipart data (`nama_instansi`, `lokasi_instansi`, `no_hp`, `nama_kontak`, `foto_instansi`) to `${Env.baseUrl}/api/register`. The backend always creates a `supervisor_umum` account. A successful registration returns to Login. Login and Register each link to the other. Login posts the email and password to `/api/login-android`, stores the returned user (including its `perusahaan` identity) and token through `Session`, and opens the dashboard. Only `supervisor_umum` and `inspektor` accounts can log in to the app.
 
 New passwords (registration, inspektor accounts, password change) need at least 8 characters; the backend enforces this through `User::PASSWORD_RULES`. Changing a password from Profil sends the current password as `current_password`. Logout calls `Session.keluar()`, which revokes the token through `/api/logout` and removes only the session keys, so the intro does not show again.
 
@@ -37,17 +37,25 @@ The Modul tab is a separate reference flow. It shows hard-coded APAR or Hydrant 
 
 Maintenance covers refill (Isi Ulang), replacement (Ganti), and repair (Perbaikan) of one unit. Each unit has at most one open ticket. A ticket is created in two ways:
 
-- The supervisor umum accepts a report whose action is Isi Ulang, Ganti, Repair, or Broken. The report sheet then asks who does the work, Mandiri or TSA, before Terima is allowed.
-- The supervisor umum taps Ajukan Pemeliharaan on a unit's detail page, for example after an expiry reminder.
+- From an accepted report. Accepting a report is verification only. When its action is Isi Ulang, Ganti, Repair, or Broken, the unit becomes Perlu tindakan and the app offers to request maintenance right away. The supervisor umum can also do it later from the Perlu diajukan tab of `PemeliharaanPage`, the report sheet, or the unit's detail page. The request sheet takes the work type from the report and asks who does it, Mandiri or TSA.
+- Manually: the supervisor umum taps Ajukan Pemeliharaan on a unit's detail page, for example after an expiry reminder.
 
 The work follows one of two paths:
 
 - **Mandiri:** the company does the work. The supervisor umum opens the ticket, taps Tandai Selesai, and attaches a proof photo. Isi Ulang also needs the refill and expiry dates.
 - **TSA:** PT TSA schedules, starts, and finishes the ticket on the web page `/supervisor/tiket-pemeliharaan`. The supervisor umum then confirms the result or files a complaint, which sends the ticket back to TSA.
 
-Switching rules: Mandiri to TSA is allowed while the company is working on it, with a required reason (for example, refilling it in-house is unsafe). TSA to Mandiri is direct only while the ticket is `Menunggu TSA`. Once TSA has scheduled it, the supervisor umum can only send a cancellation request with a reason; TSA approves it (the ticket moves to Mandiri) or rejects it with a note on the web, and cannot start the ticket until it answers. A finished ticket sets the unit's condition to `baik` and stores its refill and expiry dates. The backend sends an expiry reminder 30 days before the expiry date.
+Switching rules: Mandiri to TSA is allowed while the company is working on it, with a required reason picked from quick choices (Alat/bahan kurang, Tidak aman dikerjakan sendiri) or typed under Lainnya. TSA to Mandiri is direct only while the ticket is `Menunggu TSA`. Once TSA has scheduled it, the supervisor umum can only send a cancellation request with a reason; TSA approves it (the ticket moves to Mandiri) or rejects it with a note on the web, and cannot start the ticket until it answers. A finished ticket sets the unit's condition to `baik` and stores its refill and expiry dates. The backend sends an expiry reminder 30 days before the expiry date.
 
-The dashboard's Pemeliharaan card opens `PemeliharaanPage`, which lists open and finished tickets; `TiketPage` shows one ticket and its actions. The inventory list shows a unit's status (Perlu tindakan or Dalam pemeliharaan) in place of its equipment type, and the detail page shows the open ticket.
+The dashboard's Pemeliharaan card opens `PemeliharaanPage`, which lists units waiting for a request, open tickets, and finished tickets; `TiketPage` shows one ticket and its actions. The inventory list shows a unit's status (Perlu tindakan or Dalam pemeliharaan) in place of its equipment type, and the detail page shows the open ticket.
+
+## Pending report badge and notification
+
+For the supervisor umum, `DasborHalaman` polls `GET /supervisor-umum/laporan/menunggu` every 30 seconds and when the app resumes. The count shows as a red badge on the Laporan tab. When a newer pending report appears, `NotifLokal` (`lib/core/notif_lokal.dart`, flutter_local_notifications) shows a phone notification; tapping it opens the Laporan tab. There is no Firebase yet, so notifications appear only while the app process is alive (foreground or background), not after Android kills it.
+
+## Development-only account switch
+
+Debug builds whose `.env` has `DEV_MASUK_KUNCI` show "Masuk cepat (dev)" on Login and "Ganti akun (dev)" on Profil (`lib/dev/ganti_akun_dev.dart`). It lists every supervisor umum and inspektor account and logs in as one without a password through the backend's local-only `/api/dev/...` routes. Release builds never show it.
 
 ## Development-only transport behavior
 

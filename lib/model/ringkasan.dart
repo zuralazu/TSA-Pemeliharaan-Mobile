@@ -23,6 +23,10 @@ class RingkasanDashboard {
   final int dalamPemeliharaan;
   final int menungguKonfirmasi;
 
+  /// Unit yang laporannya sudah diterima tapi pemeliharaannya belum diajukan
+  /// (sudah termasuk di [perluTindakan]).
+  final int perluDiajukan;
+
   RingkasanDashboard({
     required this.total,
     required this.baik,
@@ -32,6 +36,7 @@ class RingkasanDashboard {
     this.perluTindakan = 0,
     this.dalamPemeliharaan = 0,
     this.menungguKonfirmasi = 0,
+    this.perluDiajukan = 0,
   });
 
   factory RingkasanDashboard.fromJson(Map<String, dynamic> json) {
@@ -44,6 +49,7 @@ class RingkasanDashboard {
       perluTindakan: json['pemeliharaan']?['perlu_tindakan'] ?? 0,
       dalamPemeliharaan: json['pemeliharaan']?['dalam_pemeliharaan'] ?? 0,
       menungguKonfirmasi: json['pemeliharaan']?['menunggu_konfirmasi'] ?? 0,
+      perluDiajukan: json['pemeliharaan']?['perlu_diajukan'] ?? 0,
     );
   }
 }

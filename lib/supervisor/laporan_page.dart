@@ -10,7 +10,10 @@ import 'package:tunassiakanugrah/supervisor/pemeliharaan_page.dart';
 /// Riwayat laporan inspeksi dari inspektor perusahaan. Laporan "Pending"
 /// bisa diterima atau ditolak oleh supervisor umum.
 class LaporanPage extends StatefulWidget {
-  const LaporanPage({super.key});
+  /// Dipanggil setelah laporan divalidasi, misalnya untuk memperbarui badge.
+  final VoidCallback? onBerubah;
+
+  const LaporanPage({super.key, this.onBerubah});
 
   @override
   State<LaporanPage> createState() => _LaporanPageState();
@@ -34,13 +37,29 @@ class _LaporanPageState extends State<LaporanPage> {
     _daftar = _muat();
   });
 
+  /// Detail laporan. Bila laporan diterima dan unitnya perlu pemeliharaan,
+  /// lembar detail mengembalikan data pengajuannya, lalu supervisor umum
+  /// langsung ditawari mengajukan pemeliharaan.
   Future<void> _buka(Map<String, dynamic> laporan) async {
-    final berubah = await showModalBottomSheet<bool>(
+    final hasil = await showModalBottomSheet<Object>(
       context: context,
       isScrollControlled: true,
       builder: (_) => _DetailLaporan(laporan: laporan),
     );
-    if (berubah == true) _refresh();
+    if (hasil == null || !mounted) return;
+    _refresh();
+    widget.onBerubah?.call();
+    if (hasil is Map<String, dynamic>) {
+      final ajukan = await konfirmasi(
+        context,
+        'Ajukan pemeliharaan?',
+        'Unit ${hasil['qr_code']} perlu ${hasil['jenis']}. Ajukan sekarang dan pilih siapa yang mengerjakan, '
+            'atau nanti dari menu Pemeliharaan.',
+        aksi: 'Ajukan',
+      );
+      if (!ajukan || !mounted) return;
+      if (await ajukanPemeliharaan(context, qrCode: hasil['qr_code'], laporan: hasil)) _refresh();
+    }
   }
 
   @override
@@ -173,9 +192,6 @@ class _DetailLaporanState extends State<_DetailLaporan> {
   final _catatan = TextEditingController();
   String? _proses;
 
-  /// Mandiri atau TSA, untuk laporan yang butuh isi ulang/ganti/perbaikan.
-  String? _pengerjaan;
-
   bool get _butuhPemeliharaan => widget.laporan['butuh_pemeliharaan'] == true;
 
   @override
@@ -189,24 +205,19 @@ class _DetailLaporanState extends State<_DetailLaporan> {
       showPesan(context, 'Isi catatan alasan penolakan.', error: true);
       return;
     }
-    if (status == 'Diterima' && _butuhPemeliharaan && _pengerjaan == null) {
-      showPesan(context, 'Pilih siapa yang mengerjakan pemeliharaan.', error: true);
-      return;
-    }
     setState(() => _proses = status);
     final hasil = await jalankan(
       context,
       () => Api.post('supervisor-umum/laporan/${widget.laporan['id']}/validasi', {
         'status': status,
         if (_catatan.text.trim().isNotEmpty) 'catatan_validasi': _catatan.text.trim(),
-        if (status == 'Diterima' && _pengerjaan != null) 'pengerjaan': _pengerjaan,
       }),
     );
     if (!mounted) return;
     setState(() => _proses = null);
     if (hasil != null) {
-      showPesan(context, status == 'Diterima' ? (hasil['message'] ?? 'Laporan diterima') : 'Laporan ditolak');
-      Navigator.pop(context, true);
+      showPesan(context, status == 'Diterima' ? 'Laporan diterima' : 'Laporan ditolak');
+      Navigator.pop(context, hasil['perlu_pengajuan'] ?? true);
     }
   }
 
@@ -283,13 +294,34 @@ class _DetailLaporanState extends State<_DetailLaporan> {
           if (l['status'] == 'Pending' && _butuhPemeliharaan) ...[
             const SizedBox(height: 16),
             KartuInfo(
-              'Tindakan "${l['tindakan']}" butuh pemeliharaan. Bila diterima, '
-              'tiket dibuat dan unit dikunci dari inspeksi sampai selesai.',
+              'Tindakan "${l['tindakan']}" butuh pemeliharaan. Setelah laporan diterima, '
+              'Anda mengajukan pemeliharaannya dan memilih Mandiri atau TSA.',
               ikon: CupertinoIcons.wrench_fill,
               warna: Warna.ungu,
             ),
+          ],
+          if (l['bisa_ajukan_pemeliharaan'] == true) ...[
+            const SizedBox(height: 16),
+            KartuInfo(
+              'Laporan diterima. Unit ini perlu pemeliharaan yang belum diajukan.',
+              ikon: CupertinoIcons.wrench_fill,
+              warna: Warna.merah,
+            ),
             const SizedBox(height: 12),
-            PilihanPengerjaan(nilai: _pengerjaan, onChanged: (v) => setState(() => _pengerjaan = v)),
+            TombolSimpan(
+              loading: false,
+              label: 'Ajukan Pemeliharaan',
+              onPressed: () => Navigator.pop(context, {
+                'id_laporan': l['id'],
+                'qr_code': l['qr_code'],
+                'nama_barang': l['nama_barang'],
+                'tanggal_inspeksi': l['tanggal_inspeksi'],
+                'tindakan': l['tindakan'],
+                'jenis': l['jenis_pemeliharaan'],
+                'catatan_tindakan': l['catatan_tindakan'],
+                'username': l['username'],
+              }),
+            ),
           ],
           if (l['status'] == 'Pending') ...[
             const SizedBox(height: 16),

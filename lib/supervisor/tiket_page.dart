@@ -68,20 +68,29 @@ class _TiketPageState extends State<TiketPage> {
     required String label,
     required String tombol,
     required Color warna,
+    List<String> pilihan = const [],
   }) => showModalBottomSheet<String>(
     context: context,
     isScrollControlled: true,
-    builder: (_) => _LembarAlasan(judul: judul, keterangan: keterangan, label: label, tombol: tombol, warna: warna),
+    builder: (_) => _LembarAlasan(
+      judul: judul,
+      keterangan: keterangan,
+      label: label,
+      tombol: tombol,
+      warna: warna,
+      pilihan: pilihan,
+    ),
   );
 
   /// Mandiri ke TSA wajib beralasan, misalnya isi ulang sendiri tidak aman.
   Future<void> _serahkanKeTsa() async {
     final alasan = await _mintaAlasan(
       judul: 'Serahkan ke TSA',
-      keterangan: 'Tulis kenapa pekerjaan ini tidak bisa dikerjakan sendiri. TSA membaca alasan ini.',
-      label: 'Alasan diserahkan ke TSA',
+      keterangan: 'Pilih kenapa pekerjaan ini tidak bisa dikerjakan sendiri. TSA membaca alasan ini.',
+      label: 'Keterangan tambahan',
       tombol: 'Serahkan ke TSA',
       warna: Warna.aksen,
+      pilihan: const ['Alat/bahan kurang', 'Tidak aman dikerjakan sendiri', 'Lainnya'],
     );
     if (alasan == null || !mounted) return;
     await _aksi(
@@ -560,12 +569,17 @@ class _LembarAlasan extends StatefulWidget {
   final String tombol;
   final Color warna;
 
+  /// Alasan cepat. Pilihan terakhir ("Lainnya") mewajibkan isian teks;
+  /// pilihan lain boleh ditambah keterangan.
+  final List<String> pilihan;
+
   const _LembarAlasan({
     required this.judul,
     required this.keterangan,
     required this.label,
     required this.tombol,
     required this.warna,
+    this.pilihan = const [],
   });
 
   @override
@@ -574,6 +588,18 @@ class _LembarAlasan extends StatefulWidget {
 
 class _LembarAlasanState extends State<_LembarAlasan> {
   final _alasan = TextEditingController();
+  String? _pilihan;
+
+  /// Alasan yang dikirim, atau pesan galat bila belum lengkap.
+  (String?, String?) _hasil() {
+    final teks = _alasan.text.trim();
+    if (widget.pilihan.isEmpty) return teks.isEmpty ? (null, 'Tulis alasannya dulu.') : (teks, null);
+    if (_pilihan == null) return (null, 'Pilih alasannya dulu.');
+    if (_pilihan == widget.pilihan.last) {
+      return teks.isEmpty ? (null, 'Tulis alasannya di keterangan.') : (teks, null);
+    }
+    return (teks.isEmpty ? _pilihan : '$_pilihan: $teks', null);
+  }
 
   @override
   void dispose() {
@@ -592,13 +618,24 @@ class _LembarAlasanState extends State<_LembarAlasan> {
         const SizedBox(height: 4),
         Text(widget.keterangan, style: Teks.keterangan),
         const SizedBox(height: 16),
+        if (widget.pilihan.isNotEmpty)
+          PilihanPil(
+            judul: 'Alasan',
+            opsi: widget.pilihan,
+            nilai: _pilihan,
+            warna: widget.warna,
+            onChanged: (v) => setState(() => _pilihan = v),
+          ),
         TextField(
           controller: _alasan,
           maxLines: 3,
-          autofocus: true,
+          autofocus: widget.pilihan.isEmpty,
           style: Teks.isi,
           maxLength: 500,
-          decoration: dekorasiInput(widget.label, CupertinoIcons.text_bubble),
+          decoration: dekorasiInput(
+            widget.pilihan.isNotEmpty && _pilihan != widget.pilihan.last ? '${widget.label} (opsional)' : widget.label,
+            CupertinoIcons.text_bubble,
+          ),
         ),
         const SizedBox(height: 20),
         TombolSimpan(
@@ -606,9 +643,9 @@ class _LembarAlasanState extends State<_LembarAlasan> {
           label: widget.tombol,
           warna: widget.warna,
           onPressed: () {
-            final alasan = _alasan.text.trim();
-            if (alasan.isEmpty) {
-              showPesan(context, 'Tulis alasannya dulu.', error: true);
+            final (alasan, galat) = _hasil();
+            if (galat != null) {
+              showPesan(context, galat, error: true);
               return;
             }
             Navigator.pop(context, alasan);

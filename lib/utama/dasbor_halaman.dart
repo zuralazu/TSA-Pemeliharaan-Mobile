@@ -1,9 +1,12 @@
 // lib/utama/dasbor_halaman.dart
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:tunassiakanugrah/auth/login_page.dart';
 import 'package:tunassiakanugrah/core/api.dart';
 import 'package:tunassiakanugrah/core/motion.dart';
+import 'package:tunassiakanugrah/core/notif_lokal.dart';
 import 'package:tunassiakanugrah/core/session.dart';
 import 'package:tunassiakanugrah/core/theme.dart';
 import 'package:tunassiakanugrah/model/ringkasan.dart';
@@ -17,6 +20,7 @@ import 'package:tunassiakanugrah/supervisor/pemeliharaan_page.dart';
 import 'package:tunassiakanugrah/utama/inventory_page.dart';
 import 'package:tunassiakanugrah/utama/kelola_akun_page.dart';
 import 'package:tunassiakanugrah/utama/shop_webview_halaman.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class DasborHalaman extends StatefulWidget {
   final int initialIndex;
@@ -27,8 +31,12 @@ class DasborHalaman extends StatefulWidget {
   State<DasborHalaman> createState() => _DasborHalamanState();
 }
 
-class _DasborHalamanState extends State<DasborHalaman> {
+class _DasborHalamanState extends State<DasborHalaman> with WidgetsBindingObserver {
   late int _indeksTerpilih = widget.initialIndex;
+
+  /// Laporan yang menunggu validasi (badge tab Laporan supervisor umum).
+  int _laporanMenunggu = 0;
+  Timer? _pantauLaporan;
   User? _user;
   RingkasanDashboard? _ringkasan;
   bool _loadingRingkasan = true;
@@ -40,7 +48,62 @@ class _DasborHalamanState extends State<DasborHalaman> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _initData();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _pantauLaporan?.cancel();
+    NotifLokal.onDiketuk = null;
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _supervisorUmum) _cekLaporan();
+  }
+
+  /// Supervisor umum: pantau laporan baru tiap 30 detik untuk badge dan
+  /// notifikasi HP. Tanpa Firebase, notifikasi hanya muncul selama aplikasi
+  /// masih hidup (di depan atau di latar belakang).
+  Future<void> _mulaiPantauLaporan() async {
+    NotifLokal.onDiketuk = (_) {
+      if (mounted) setState(() => _indeksTerpilih = 2);
+    };
+    await NotifLokal.siapkan();
+    await _cekLaporan();
+    _pantauLaporan = Timer.periodic(const Duration(seconds: 30), (_) => _cekLaporan());
+  }
+
+  Future<void> _cekLaporan() async {
+    try {
+      final data = await Api.get('supervisor-umum/laporan/menunggu');
+      if (!mounted) return;
+      final jumlah = data['jumlah'] as int? ?? 0;
+      setState(() => _laporanMenunggu = jumlah);
+
+      final terbaru = data['terbaru'] as Map<String, dynamic>?;
+      final idTerbaru = terbaru?['id'] as int? ?? 0;
+      final prefs = await SharedPreferences.getInstance();
+      final kunci = 'laporan_dinotif_${_user?.id}';
+      final terakhir = prefs.getInt(kunci);
+      // Pertama kali dipantau: simpan patokan saja (0 bila belum ada laporan
+      // menunggu), supaya laporan lama tidak dinotifikasi ulang.
+      if (terakhir == null || idTerbaru > terakhir) await prefs.setInt(kunci, idTerbaru);
+      if (terakhir == null || idTerbaru <= terakhir) return;
+      await NotifLokal.tampilkan(
+        id: idTerbaru,
+        judul: 'Laporan inspeksi baru',
+        isi:
+            '${terbaru!['nama_barang'] ?? 'Unit'} dilaporkan ${terbaru['username'] ?? 'inspektor'}. '
+            '$jumlah laporan menunggu validasi.',
+        payload: 'laporan',
+      );
+    } catch (_) {
+      // Gagal memantau tidak boleh mengganggu layar; dicoba lagi di putaran berikutnya.
+    }
   }
 
   Future<void> _initData() async {
@@ -48,6 +111,7 @@ class _DasborHalamanState extends State<DasborHalaman> {
     if (!mounted) return;
     if (user == null) return _keLogin();
     setState(() => _user = user);
+    if (user.isSupervisorUmum) _mulaiPantauLaporan();
     await _muatRingkasan();
   }
 
@@ -249,9 +313,9 @@ class _DasborHalamanState extends State<DasborHalaman> {
         item: [
           const ItemNav(CupertinoIcons.house, CupertinoIcons.house_fill, 'Beranda'),
           const ItemNav(CupertinoIcons.cube_box, CupertinoIcons.cube_box_fill, 'Inventaris'),
-          if (_supervisorUmum) ...const [
-            ItemNav(CupertinoIcons.doc_text, CupertinoIcons.doc_text_fill, 'Laporan'),
-            ItemNav(CupertinoIcons.person_2, CupertinoIcons.person_2_fill, 'Inspektor'),
+          if (_supervisorUmum) ...[
+            ItemNav(CupertinoIcons.doc_text, CupertinoIcons.doc_text_fill, 'Laporan', badge: _laporanMenunggu),
+            const ItemNav(CupertinoIcons.person_2, CupertinoIcons.person_2_fill, 'Inspektor'),
           ] else ...const [
             ItemNav(CupertinoIcons.qrcode_viewfinder, CupertinoIcons.qrcode_viewfinder, 'Scan'),
             ItemNav(CupertinoIcons.book, CupertinoIcons.book_fill, 'Modul'),
@@ -269,7 +333,7 @@ class _DasborHalamanState extends State<DasborHalaman> {
       case 1:
         return const InventoryPage();
       case 2 when _supervisorUmum:
-        return const LaporanPage();
+        return LaporanPage(onBerubah: _cekLaporan);
       case 3 when _supervisorUmum:
         return const InspektorPage();
       case 3:
@@ -425,12 +489,17 @@ class _KartuPemeliharaan extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final perlu = ringkasan?.perluTindakan ?? 0;
+    final diajukan = ringkasan?.perluDiajukan ?? 0;
+    final menungguTsa = (ringkasan?.perluTindakan ?? 0) - diajukan;
     final dipelihara = ringkasan?.dalamPemeliharaan ?? 0;
     final konfirmasi = ringkasan?.menungguKonfirmasi ?? 0;
-    final keterangan = perlu + dipelihara == 0
+    final keterangan = diajukan + menungguTsa + dipelihara == 0
         ? 'Tidak ada unit yang sedang dipelihara'
-        : [if (perlu > 0) '$perlu menunggu TSA', if (dipelihara > 0) '$dipelihara sedang dikerjakan'].join(' · ');
+        : [
+            if (diajukan > 0) '$diajukan perlu diajukan',
+            if (menungguTsa > 0) '$menungguTsa menunggu TSA',
+            if (dipelihara > 0) '$dipelihara sedang dikerjakan',
+          ].join(' · ');
     return KartuIos(
       onTap: onTap,
       padding: const EdgeInsets.all(16),

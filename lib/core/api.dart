@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tunassiakanugrah/config/env.dart';
@@ -28,6 +29,8 @@ class Api {
       'Accept': 'application/json',
       if (json) 'Content-Type': 'application/json',
       if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
+      // Kunci ganti akun cepat; hanya dikirim build debug.
+      if (kDebugMode && (Env.devKunci?.isNotEmpty ?? false)) 'X-Dev-Kunci': Env.devKunci!,
     };
   }
 

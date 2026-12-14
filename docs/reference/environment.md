@@ -12,5 +12,7 @@ The Dart code currently reads `LOCAL_SERVER` for backend endpoints, including re
 
 For an Android emulator, `localhost` points to the emulator itself, not the development computer. Use the host address configured for your local backend.
 
+`DEV_MASUK_KUNCI` enables the debug-only quick account switch. Set it to the same random value as `DEV_MASUK_KUNCI` in the backend `.env`. Leave it empty before building a release APK, because the `.env` asset ships inside the app.
+
 The root `pubspec.yaml` declares `.env` as a Flutter asset. App assets can be extracted from a built app, so do not put passwords, API keys, or other private credentials in this file. `.env.example` lists the supported keys without values.
 

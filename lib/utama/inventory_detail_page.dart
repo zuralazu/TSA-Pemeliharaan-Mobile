@@ -93,7 +93,8 @@ class _InventoryDetailPageState extends State<InventoryDetailPage> {
   }
 
   Future<void> _ajukan(Map<String, dynamic> d, bool hydrant) async {
-    if (await ajukanPemeliharaan(context, qrCode: d['qr_code'], hydrant: hydrant)) {
+    final laporan = d['perlu_pengajuan'] as Map<String, dynamic>?;
+    if (await ajukanPemeliharaan(context, qrCode: d['qr_code'], hydrant: hydrant, laporan: laporan)) {
       _berubah = true;
       fetchDetail();
     }
@@ -234,12 +235,21 @@ class _InventoryDetailPageState extends State<InventoryDetailPage> {
                 padding: EdgeInsets.symmetric(horizontal: 16),
                 child: Text('Unit tidak bisa diinspeksi sampai pemeliharaan selesai.', style: Teks.keterangan),
               ),
-            ] else
+            ] else ...[
+              if (d['perlu_pengajuan'] case final p?) ...[
+                KartuInfo(
+                  'Laporan inspeksi sudah diterima: unit perlu ${p['jenis']}. Ajukan pemeliharaannya.',
+                  ikon: CupertinoIcons.exclamationmark_triangle_fill,
+                  warna: Warna.merah,
+                ),
+                const SizedBox(height: 12),
+              ],
               TombolSekunder(
                 label: 'Ajukan Pemeliharaan',
                 ikon: CupertinoIcons.wrench,
                 onPressed: () => _ajukan(d, hydrant),
               ),
+            ],
           ],
         ),
       ),

@@ -4,6 +4,7 @@ import 'package:tunassiakanugrah/core/motion.dart';
 import 'package:tunassiakanugrah/core/session.dart';
 import 'package:tunassiakanugrah/core/theme.dart';
 import 'package:tunassiakanugrah/core/ui.dart';
+import 'package:tunassiakanugrah/dev/ganti_akun_dev.dart';
 import 'package:tunassiakanugrah/model/user.dart';
 import 'package:tunassiakanugrah/supervisor/perusahaan_page.dart';
 import 'package:tunassiakanugrah/utama/informasi_perusahaan_page.dart';
@@ -134,6 +135,13 @@ class _KelolaAkunPageState extends State<KelolaAkunPage> {
           urutan: 3,
           child: GrupIos(
             children: [
+              if (gantiAkunDevAktif)
+                BarisMenu(
+                  ikon: CupertinoIcons.arrow_2_circlepath,
+                  warna: Warna.ungu,
+                  judul: 'Ganti akun (dev)',
+                  onTap: () => gantiAkunDev(context),
+                ),
               BarisMenu(
                 ikon: CupertinoIcons.square_arrow_right,
                 warna: Warna.merah,

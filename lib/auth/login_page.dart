@@ -7,6 +7,7 @@ import 'package:tunassiakanugrah/core/session.dart';
 import 'package:tunassiakanugrah/core/theme.dart';
 import 'package:tunassiakanugrah/core/ui.dart';
 import 'package:tunassiakanugrah/core/validators.dart';
+import 'package:tunassiakanugrah/dev/ganti_akun_dev.dart';
 import 'package:tunassiakanugrah/model/user.dart';
 import 'package:tunassiakanugrah/utama/dasbor_halaman.dart';
 
@@ -132,6 +133,11 @@ class _LoginPageState extends State<LoginPage> {
                   ikon: CupertinoIcons.person_crop_circle_badge_checkmark,
                 ),
               ),
+              if (gantiAkunDevAktif)
+                CupertinoButton(
+                  onPressed: () => gantiAkunDev(context),
+                  child: const Text('Masuk cepat (dev)', style: TextStyle(fontWeight: FontWeight.w700)),
+                ),
             ],
           ),
         ),

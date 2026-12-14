@@ -10,8 +10,9 @@ The app is a Flutter project. `lib/main.dart` loads configuration, checks the sa
 | `lib/supervisor/` | Supervisor umum screens: barang form and QR sheet, inspektor accounts, report validation, company identity, and maintenance tickets (`pemeliharaan_page.dart` for the list, the request sheet, and shared ticket widgets; `tiket_page.dart` for one ticket). |
 | `lib/pemeliharaan/widgets/` | Inspection preview and scanner overlay. |
 | `lib/model/` | JSON-backed user, inventory, item, and dashboard summary models. |
-| `lib/config/` | Environment access through `Env.baseUrl`. |
-| `lib/core/` | `Api` HTTP client, `Session` storage, date formatting, the app theme (`theme.dart`), motion components (`motion.dart`), and shared UI components (`ui.dart`). |
+| `lib/config/` | Environment access through `Env.baseUrl` and `Env.devKunci`. |
+| `lib/dev/` | Debug-only tools: the quick account switch (`ganti_akun_dev.dart`). |
+| `lib/core/` | `Api` HTTP client, `Session` storage, local phone notifications (`notif_lokal.dart`), date formatting, the app theme (`theme.dart`), motion components (`motion.dart`), and shared UI components (`ui.dart`). |
 | `lib/widgets/common/` | `InfoDialog` alerts used by the scanner. |
 | `test/` | Flutter widget tests. |
 | `android/`, `ios/`, `web/`, `windows/`, `macos/`, `linux/` | Flutter platform runners and native project settings. |
