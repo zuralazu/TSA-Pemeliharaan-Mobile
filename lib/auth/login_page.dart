@@ -19,14 +19,14 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
-  final _username = TextEditingController();
+  final _email = TextEditingController();
   final _password = TextEditingController();
   final _formKey = GlobalKey<FormState>();
   bool _loading = false;
 
   @override
   void dispose() {
-    _username.dispose();
+    _email.dispose();
     _password.dispose();
     super.dispose();
   }
@@ -38,7 +38,7 @@ class _LoginPageState extends State<LoginPage> {
 
     final hasil = await jalankan(
       context,
-      () => Api.post('login-android', {'username': _username.text.trim(), 'password': _password.text}),
+      () => Api.post('login-android', {'email': _email.text.trim(), 'password': _password.text}),
     );
     if (!mounted) return;
     if (hasil == null) {
@@ -84,12 +84,13 @@ class _LoginPageState extends State<LoginPage> {
                     Padding(
                       padding: const EdgeInsets.only(bottom: 12),
                       child: TextFormField(
-                        controller: _username,
+                        controller: _email,
                         style: Teks.isi,
                         textInputAction: TextInputAction.next,
+                        keyboardType: TextInputType.emailAddress,
                         autocorrect: false,
-                        decoration: dekorasiInput('Username', CupertinoIcons.person),
-                        validator: validasiUsername,
+                        decoration: dekorasiInput('Email', CupertinoIcons.mail),
+                        validator: validasiEmail,
                       ),
                     ),
                     IsianSandi(

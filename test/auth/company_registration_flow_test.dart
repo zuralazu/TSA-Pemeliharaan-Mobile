@@ -124,10 +124,6 @@ void main() {
 
     expect(find.text('Langkah 2 dari 2'), findsOneWidget);
     await tester.enterText(
-      find.byKey(const Key('supervisor-username')),
-      'acme_admin',
-    );
-    await tester.enterText(
       find.byKey(const Key('register-password')),
       'password123',
     );

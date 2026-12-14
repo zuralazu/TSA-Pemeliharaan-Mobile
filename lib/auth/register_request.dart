@@ -3,7 +3,6 @@ import 'package:http/http.dart' as http;
 /// Registrasi perusahaan baru (akun supervisor umum) ke `POST /api/register`.
 Future<http.MultipartRequest> buildCompanyRegistrationRequest({
   required Uri uri,
-  required String username,
   required String email,
   required String password,
   required String passwordConfirmation,
@@ -16,7 +15,6 @@ Future<http.MultipartRequest> buildCompanyRegistrationRequest({
   final request = http.MultipartRequest('POST', uri)
     ..headers['Accept'] = 'application/json'
     ..fields.addAll({
-      'username': username,
       'email': email,
       'password': password,
       'password_confirmation': passwordConfirmation,

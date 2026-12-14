@@ -8,9 +8,7 @@ void main() {
   late String logoPath;
 
   setUp(() async {
-    temporaryDirectory = await Directory.systemTemp.createTemp(
-      'company-registration-test-',
-    );
+    temporaryDirectory = await Directory.systemTemp.createTemp('company-registration-test-');
     logoPath = '${temporaryDirectory.path}${Platform.pathSeparator}logo.png';
     await File(logoPath).writeAsBytes([137, 80, 78, 71]);
   });
@@ -22,7 +20,6 @@ void main() {
   test('builds the company registration multipart contract', () async {
     final request = await buildCompanyRegistrationRequest(
       uri: Uri.parse('https://api.example.test/api/register'),
-      username: 'acme_admin',
       email: 'admin@acme.test',
       password: 'secure-pass-123',
       passwordConfirmation: 'secure-pass-123',
@@ -37,7 +34,6 @@ void main() {
     expect(request.url, Uri.parse('https://api.example.test/api/register'));
     expect(request.headers['Accept'], 'application/json');
     expect(request.fields, {
-      'username': 'acme_admin',
       'email': 'admin@acme.test',
       'password': 'secure-pass-123',
       'password_confirmation': 'secure-pass-123',

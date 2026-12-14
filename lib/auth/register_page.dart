@@ -27,7 +27,6 @@ class _RegisterPageState extends State<RegisterPage> {
   final _companyPhone = TextEditingController();
   final _companyAddress = TextEditingController();
   final _contactName = TextEditingController();
-  final _username = TextEditingController();
   final _password = TextEditingController();
   final _passwordConfirmation = TextEditingController();
 
@@ -43,22 +42,12 @@ class _RegisterPageState extends State<RegisterPage> {
     _companyPhone.dispose();
     _companyAddress.dispose();
     _contactName.dispose();
-    _username.dispose();
     _password.dispose();
     _passwordConfirmation.dispose();
     super.dispose();
   }
 
   String? _required(String? value) => value == null || value.trim().isEmpty ? 'Bagian ini wajib diisi' : null;
-
-  String? _validEmail(String? value) {
-    final requiredError = _required(value);
-    if (requiredError != null) return requiredError;
-    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(value!.trim())) {
-      return 'Masukkan email yang valid';
-    }
-    return null;
-  }
 
   String? _validPassword(String? value) {
     final requiredError = _required(value);
@@ -105,7 +94,6 @@ class _RegisterPageState extends State<RegisterPage> {
     try {
       final request = await buildCompanyRegistrationRequest(
         uri: Uri.parse('${Env.baseUrl}/api/register'),
-        username: _username.text.trim(),
         email: _companyEmail.text.trim(),
         password: _password.text,
         passwordConfirmation: _passwordConfirmation.text,
@@ -286,10 +274,10 @@ class _RegisterPageState extends State<RegisterPage> {
       _field(
         key: const Key('company-email'),
         controller: _companyEmail,
-        label: 'Email Perusahaan',
+        label: 'Email Perusahaan (dipakai untuk login)',
         icon: CupertinoIcons.mail,
         keyboardType: TextInputType.emailAddress,
-        validator: _validEmail,
+        validator: validasiEmail,
       ),
       _field(
         key: const Key('company-phone'),
@@ -325,13 +313,11 @@ class _RegisterPageState extends State<RegisterPage> {
         ikon: CupertinoIcons.checkmark_shield_fill,
       ),
       const SizedBox(height: 16),
-      _field(
-        key: const Key('supervisor-username'),
-        controller: _username,
-        label: 'Username Supervisor',
-        icon: CupertinoIcons.person_crop_circle,
-        validator: validasiUsername,
+      KartuInfo(
+        'Login nanti memakai email ${_companyEmail.text.trim()} dan password di bawah.',
+        ikon: CupertinoIcons.mail,
       ),
+      const SizedBox(height: 16),
       IsianSandi(_password, 'Password', key: const Key('register-password'), validator: _validPassword),
       IsianSandi(
         _passwordConfirmation,

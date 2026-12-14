@@ -1,3 +1,11 @@
+/// Email untuk login aplikasi mobile.
+String? validasiEmail(String? value) {
+  final v = value?.trim() ?? '';
+  if (v.isEmpty) return 'Email tidak boleh kosong';
+  if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v)) return 'Masukkan email yang valid';
+  return null;
+}
+
 /// Aturan username akun mobile; sama dengan aturan di backend sehingga akun
 /// yang dibuat (register atau inspektor) selalu bisa dipakai login.
 String? validasiUsername(String? value) {
