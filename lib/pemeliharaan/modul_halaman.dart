@@ -1,226 +1,106 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:tunassiakanugrah/core/motion.dart';
+import 'package:tunassiakanugrah/core/theme.dart';
 import 'package:tunassiakanugrah/pemeliharaan/modul_detail_halaman.dart';
-import 'package:tunassiakanugrah/pemeliharaan/qr_code.dart';
-import 'package:tunassiakanugrah/utama/dasbor_halaman.dart';
 
+/// Tab Modul (inspektor): pilihan SOP pemeliharaan APAR dan Hydrant.
 class ModulHalaman extends StatelessWidget {
   const ModulHalaman({super.key});
 
-  // Index "Modul" pada bottom nav dashboard adalah 3.
-  static const int _kIndeksModul = 3;
-
-  Future<void> _onNavTap(BuildContext context, int index) async {
-    if (index == _kIndeksModul) return; // sudah di halaman ini
-
-    if (index == 2) {
-      // Scan QR: sama seperti perilaku di dashboard.
-      final result = await Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => QrCodeHalaman()),
-      );
-      if (result == 'refresh') {
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(builder: (_) => const DasborHalaman()),
-              (route) => false,
-        );
-      }
-      return;
-    }
-
-    // Beranda (0), Inventory (1), Profil (4): kembali ke dashboard
-    // dengan tab yang sesuai, sekaligus membersihkan tumpukan halaman
-    // supaya tidak menumpuk banyak route.
-    Navigator.pushAndRemoveUntil(
-      context,
-      MaterialPageRoute(builder: (_) => DasborHalaman(initialIndex: index)),
-          (route) => false,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF5F6FA),
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        title: const Text(
-          'Modul Pemeliharaan',
-          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 18),
-        ),
-        backgroundColor: Colors.white,
-        foregroundColor: const Color(0xFF1E293B),
-        elevation: 0,
-        centerTitle: false,
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Container(color: const Color(0xFFE2E8F0), height: 1),
-        ),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),
-        children: [
-          const Text(
-            'Pilih Jenis Modul',
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF1E293B),
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Pilih peralatan yang ingin dilihat SOP pemeliharaannya',
-            style: TextStyle(fontSize: 13.5, color: Colors.grey.shade600),
-          ),
-          const SizedBox(height: 24),
-          _ModulCard(
-            title: 'Modul APAR',
-            subtitle: 'SOP pemeliharaan tabung pemadam api ringan',
-            modulType: 'sop_apar',
-            accent: const Color(0xFFE04B3E),
-            icon: Icons.local_fire_department_rounded,
-          ),
-          const SizedBox(height: 14),
-          _ModulCard(
-            title: 'Modul Fire Hydrant',
-            subtitle: 'SOP pemeliharaan hydrant dan kelengkapannya',
-            modulType: 'sop_fire_hydrant',
-            accent: const Color(0xFF1E6FBF),
-            icon: Icons.water_drop_rounded,
-          ),
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(Ukuran.tepi, 0, Ukuran.tepi, 120),
+      children: [
+        const JudulBesar('Modul', sub: 'SOP pemeliharaan', padding: EdgeInsets.fromLTRB(0, 12, 0, 8)),
+        const SizedBox(height: 4),
+        const Text('Pelajari langkah pemeliharaan sebelum inspeksi di lapangan.', style: Teks.keterangan),
+        const SizedBox(height: 20),
+        for (final (i, m) in ModulDetailHalaman.daftar.indexed) ...[
+          if (i > 0) const SizedBox(height: 14),
+          Muncul(urutan: i, child: _KartuModul(modul: m)),
         ],
-      ),
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.1),
-              blurRadius: 10,
-              offset: const Offset(0, -2),
-            ),
-          ],
-        ),
-        child: BottomNavigationBar(
-          items: const <BottomNavigationBarItem>[
-            BottomNavigationBarItem(icon: Icon(Icons.home_rounded), label: 'Beranda'),
-            BottomNavigationBarItem(icon: Icon(Icons.inventory_2_rounded), label: 'Inventory'),
-            BottomNavigationBarItem(icon: Icon(Icons.qr_code_scanner_rounded), label: 'Scan'),
-            BottomNavigationBarItem(icon: Icon(Icons.apps_rounded), label: 'Modul'),
-            BottomNavigationBarItem(icon: Icon(Icons.person_rounded), label: 'Profil'),
-          ],
-          currentIndex: _kIndeksModul,
-          selectedItemColor: Colors.blue.shade700,
-          unselectedItemColor: Colors.grey.shade400,
-          selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
-          unselectedLabelStyle: const TextStyle(fontSize: 11),
-          type: BottomNavigationBarType.fixed,
-          backgroundColor: Colors.white,
-          elevation: 0,
-          onTap: (index) => _onNavTap(context, index),
-        ),
-      ),
+      ],
     );
   }
 }
 
-class _ModulCard extends StatelessWidget {
-  final String title;
-  final String subtitle;
-  final String modulType;
-  final Color accent;
-  final IconData icon;
+class _KartuModul extends StatelessWidget {
+  final Modul modul;
 
-  const _ModulCard({
-    super.key,
-    required this.title,
-    required this.subtitle,
-    required this.modulType,
-    required this.accent,
-    required this.icon,
-  });
+  const _KartuModul({required this.modul});
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => ModulDetailHalaman(
-                modulType: modulType,
-                modulTitle: title,
+    return KartuIos(
+      padding: EdgeInsets.zero,
+      onTap: () => Navigator.push(
+        context,
+        CupertinoPageRoute(builder: (_) => ModulDetailHalaman(modul: modul)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            height: 112,
+            width: double.infinity,
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(Ukuran.radiusKartu)),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [modul.warna.withValues(alpha: 0.85), modul.warna],
               ),
             ),
-          );
-        },
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: const Color(0xFFE9ECF2)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.03),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 52,
-                height: 52,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: accent.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(14),
+            child: Stack(
+              children: [
+                Positioned(
+                  right: -10,
+                  bottom: -24,
+                  child: Icon(modul.ikon, size: 120, color: Colors.white.withValues(alpha: 0.18)),
                 ),
-                child: Icon(icon, color: accent, size: 26),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF1E293B),
-                      ),
+                Align(
+                  alignment: Alignment.topLeft,
+                  child: Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.22),
+                      borderRadius: BorderRadius.circular(14),
                     ),
-                    const SizedBox(height: 3),
-                    Text(
-                      subtitle,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: Colors.grey.shade600,
-                        height: 1.3,
-                      ),
-                    ),
-                  ],
+                    child: Icon(modul.ikon, color: Colors.white, size: 26),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF5F6FA),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.arrow_forward_ios_rounded,
-                    size: 14, color: Color(0xFF64748B)),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(modul.judul, style: Teks.subjudul),
+                      const SizedBox(height: 3),
+                      Text(modul.ringkasan, style: Teks.keterangan),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(color: Warna.lembut(modul.warna), borderRadius: BorderRadius.circular(20)),
+                  child: Text(
+                    '${modul.langkah.length} langkah',
+                    style: Teks.keterangan.copyWith(color: modul.warna, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

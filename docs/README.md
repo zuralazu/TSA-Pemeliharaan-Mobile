@@ -15,3 +15,5 @@
 | [Company registration implementation plan](superpowers/plans/2026-11-06-company-registration.md) | Track the registration form, request, and navigation changes. |
 | [ADR convention](adr/README.md) | Learn when and how to record an architecture decision. |
 | [Contributing](../CONTRIBUTING.md) | Set up the project and make a change. |
+
+The backend lives in the sibling repo `TSA-Pencatatan-Website`. Its `docs/developer-guide.md` covers the API, roles, per-company data isolation, and the maintenance ticket decision (ADR 0001). End-user instructions live in the separate "Panduan Pengguna APK Tracker" document, not in this repo.

@@ -124,10 +124,6 @@ void main() {
 
     expect(find.text('Langkah 2 dari 2'), findsOneWidget);
     await tester.enterText(
-      find.byKey(const Key('supervisor-username')),
-      'acme_admin',
-    );
-    await tester.enterText(
       find.byKey(const Key('register-password')),
       'password123',
     );
@@ -147,6 +143,7 @@ void main() {
 
   testWidgets('register link on Login opens the company form', (tester) async {
     await tester.pumpWidget(registrationTestApp(home: LoginPage()));
+    await tester.pumpAndSettle();
 
     await tester.ensureVisible(find.byKey(const Key('login-to-register')));
     await tester.tap(find.byKey(const Key('login-to-register')));
@@ -162,6 +159,6 @@ void main() {
     await tester.tap(find.byKey(const Key('register-to-login')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Selamat Datang'), findsOneWidget);
+    expect(find.byType(LoginPage), findsOneWidget);
   });
 }

@@ -14,13 +14,14 @@ void main() {
       );
     });
 
-    test('uses the backend base URL and filename for relative paths', () {
+    test('serves relative paths from the backend public storage', () {
       expect(
-        reportPhotoUrl(
-          '/storage/reports/report.jpg',
-          'https://api.example.test',
-        ),
-        'https://api.example.test/foto-laporan/report.jpg',
+        reportPhotoUrl('foto_laporan/report.jpg', 'https://api.example.test'),
+        'https://api.example.test/storage/foto_laporan/report.jpg',
+      );
+      expect(
+        reportPhotoUrl('/storage/foto_laporan/report.jpg', 'https://api.example.test'),
+        'https://api.example.test/storage/foto_laporan/report.jpg',
       );
     });
   });

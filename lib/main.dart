@@ -9,6 +9,8 @@ import 'package:tunassiakanugrah/auth/onboarding_page.dart';
 import 'package:tunassiakanugrah/auth/intro_onboarding_page.dart';
 import 'package:tunassiakanugrah/utama/notifikasi_page.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:tunassiakanugrah/core/session.dart';
+import 'package:tunassiakanugrah/core/theme.dart';
 
 /// ⚠️ DEV ONLY SSL BYPASS
 class MyHttpOverrides extends HttpOverrides {
@@ -45,9 +47,7 @@ class AplikasiSaya extends StatelessWidget {
       if (selisih <= batasWaktu) {
         return DasborHalaman();
       } else {
-        await prefs.remove('user_data');
-        await prefs.remove('access_token');
-        await prefs.remove('login_timestamp');
+        await Session.hapus();
         return introSeen ? OnboardingPage() : const IntroOnboardingPage();
       }
     } else {
@@ -60,14 +60,13 @@ class AplikasiSaya extends StatelessWidget {
     return MaterialApp(
       title: 'APK Tracker',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(primarySwatch: Colors.blue),
+      theme: temaAplikasi(),
+      scrollBehavior: const ScrollIos(),
       home: FutureBuilder<Widget>(
         future: _cekLoginStatus(),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Scaffold(
-              body: Center(child: CircularProgressIndicator()),
-            );
+            return const Scaffold(body: Memuat());
           } else {
             return snapshot.data ?? OnboardingPage();
           }

@@ -10,6 +10,7 @@ android {
     ndkVersion = "27.0.12077973" // <--- PASTIKAN INI ADA
 
     compileOptions {
+        isCoreLibraryDesugaringEnabled = true // dibutuhkan flutter_local_notifications
         sourceCompatibility = JavaVersion.VERSION_11 // <--- UBAH KE JAVA 11
         targetCompatibility = JavaVersion.VERSION_11 // <--- UBAH KE JAVA 11
     }
@@ -35,4 +36,8 @@ android {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

@@ -8,9 +8,7 @@ void main() {
   late String logoPath;
 
   setUp(() async {
-    temporaryDirectory = await Directory.systemTemp.createTemp(
-      'company-registration-test-',
-    );
+    temporaryDirectory = await Directory.systemTemp.createTemp('company-registration-test-');
     logoPath = '${temporaryDirectory.path}${Platform.pathSeparator}logo.png';
     await File(logoPath).writeAsBytes([137, 80, 78, 71]);
   });
@@ -22,7 +20,6 @@ void main() {
   test('builds the company registration multipart contract', () async {
     final request = await buildCompanyRegistrationRequest(
       uri: Uri.parse('https://api.example.test/api/register'),
-      username: 'acme_admin',
       email: 'admin@acme.test',
       password: 'secure-pass-123',
       passwordConfirmation: 'secure-pass-123',
@@ -37,18 +34,16 @@ void main() {
     expect(request.url, Uri.parse('https://api.example.test/api/register'));
     expect(request.headers['Accept'], 'application/json');
     expect(request.fields, {
-      'username': 'acme_admin',
       'email': 'admin@acme.test',
       'password': 'secure-pass-123',
       'password_confirmation': 'secure-pass-123',
-      'role': 'supervisor_umum',
-      'company_name': 'Acme Fire Safety',
-      'company_phone': '+6281234567890',
-      'company_address': 'Jl. Merdeka 10',
-      'contact_name': 'Ayu',
+      'nama_instansi': 'Acme Fire Safety',
+      'no_hp': '+6281234567890',
+      'lokasi_instansi': 'Jl. Merdeka 10',
+      'nama_kontak': 'Ayu',
     });
     expect(request.files, hasLength(1));
-    expect(request.files.single.field, 'logo');
+    expect(request.files.single.field, 'foto_instansi');
     expect(request.files.single.filename, 'logo.png');
   });
 }

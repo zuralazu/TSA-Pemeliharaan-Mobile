@@ -1,22 +1,26 @@
 // lib/utama/dasbor_halaman.dart
+import 'dart:async';
+
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'dart:convert';
-import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tunassiakanugrah/auth/login_page.dart';
-import 'package:tunassiakanugrah/model/user.dart';
+import 'package:tunassiakanugrah/core/api.dart';
+import 'package:tunassiakanugrah/core/motion.dart';
+import 'package:tunassiakanugrah/core/notif_lokal.dart';
+import 'package:tunassiakanugrah/core/session.dart';
+import 'package:tunassiakanugrah/core/theme.dart';
 import 'package:tunassiakanugrah/model/ringkasan.dart';
-import 'package:tunassiakanugrah/config/env.dart';
+import 'package:tunassiakanugrah/model/user.dart';
 import 'package:tunassiakanugrah/pemeliharaan/modul_halaman.dart';
 import 'package:tunassiakanugrah/pemeliharaan/qr_code.dart';
+import 'package:tunassiakanugrah/supervisor/barang_form_page.dart';
+import 'package:tunassiakanugrah/supervisor/inspektor_page.dart';
+import 'package:tunassiakanugrah/supervisor/laporan_page.dart';
+import 'package:tunassiakanugrah/supervisor/pemeliharaan_page.dart';
 import 'package:tunassiakanugrah/utama/inventory_page.dart';
 import 'package:tunassiakanugrah/utama/kelola_akun_page.dart';
 import 'package:tunassiakanugrah/utama/shop_webview_halaman.dart';
-import 'package:tunassiakanugrah/utama/widgets/dashboard_header.dart';
-import 'package:tunassiakanugrah/utama/widgets/news_card.dart';
-import 'package:tunassiakanugrah/utama/widgets/quick_action_button.dart';
-import 'package:tunassiakanugrah/utama/widgets/stat_card.dart';
-import 'package:tunassiakanugrah/widgets/common/section_header.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class DasborHalaman extends StatefulWidget {
   final int initialIndex;
@@ -24,460 +28,639 @@ class DasborHalaman extends StatefulWidget {
   const DasborHalaman({super.key, this.initialIndex = 0});
 
   @override
-  _DasborHalamanState createState() => _DasborHalamanState();
+  State<DasborHalaman> createState() => _DasborHalamanState();
 }
 
-class _DasborHalamanState extends State<DasborHalaman> {
-  late int _indeksTerpilih;
-  User? _currentUser;
-  RingkasanDashboard? _ringkasanData;
-  String? _dropdownTerpilih;
-  bool _loadingUser = true;
+class _DasborHalamanState extends State<DasborHalaman> with WidgetsBindingObserver {
+  late int _indeksTerpilih = widget.initialIndex;
+
+  /// Laporan yang menunggu validasi (badge tab Laporan supervisor umum).
+  int _laporanMenunggu = 0;
+  Timer? _pantauLaporan;
+  User? _user;
+  RingkasanDashboard? _ringkasan;
   bool _loadingRingkasan = true;
-  bool _adaNotifBaru = false;
-  List<String> _jenisAlat = [];
+  String _jenis = 'APAR';
+
+  /// Supervisor umum mengelola perusahaan; inspektor melakukan inspeksi.
+  bool get _supervisorUmum => _user?.isSupervisorUmum ?? false;
 
   @override
   void initState() {
     super.initState();
-    _indeksTerpilih = widget.initialIndex;
+    WidgetsBinding.instance.addObserver(this);
     _initData();
   }
 
-  Future<void> _initData() async {
-    await _loadUserData();
-    if (mounted) await _fetchRingkasanData();
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _pantauLaporan?.cancel();
+    NotifLokal.onDiketuk = null;
+    super.dispose();
   }
 
-  // ── Data loading ─────────────────────────────────────────────────────────
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _supervisorUmum) _cekLaporan();
+  }
 
-  Future<void> _loadUserData() async {
-    final prefs = await SharedPreferences.getInstance();
-    final userDataJson = prefs.getString('user_data');
-    if (userDataJson != null) {
-      setState(() {
-        _currentUser = User.fromJson(jsonDecode(userDataJson));
-        _loadingUser = false;
-      });
-    } else {
-      Navigator.pushReplacement(
-          context, MaterialPageRoute(builder: (_) => LoginPage()));
+  /// Supervisor umum: pantau laporan baru tiap 30 detik untuk badge dan
+  /// notifikasi HP. Tanpa Firebase, notifikasi hanya muncul selama aplikasi
+  /// masih hidup (di depan atau di latar belakang).
+  Future<void> _mulaiPantauLaporan() async {
+    NotifLokal.onDiketuk = (_) {
+      if (mounted) setState(() => _indeksTerpilih = 2);
+    };
+    await NotifLokal.siapkan();
+    await _cekLaporan();
+    _pantauLaporan = Timer.periodic(const Duration(seconds: 30), (_) => _cekLaporan());
+  }
+
+  Future<void> _cekLaporan() async {
+    try {
+      final data = await Api.get('supervisor-umum/laporan/menunggu');
+      if (!mounted) return;
+      final jumlah = data['jumlah'] as int? ?? 0;
+      setState(() => _laporanMenunggu = jumlah);
+
+      final terbaru = data['terbaru'] as Map<String, dynamic>?;
+      final idTerbaru = terbaru?['id'] as int? ?? 0;
+      final prefs = await SharedPreferences.getInstance();
+      final kunci = 'laporan_dinotif_${_user?.id}';
+      final terakhir = prefs.getInt(kunci);
+      // Pertama kali dipantau: simpan patokan saja (0 bila belum ada laporan
+      // menunggu), supaya laporan lama tidak dinotifikasi ulang.
+      if (terakhir == null || idTerbaru > terakhir) await prefs.setInt(kunci, idTerbaru);
+      if (terakhir == null || idTerbaru <= terakhir) return;
+      await NotifLokal.tampilkan(
+        id: idTerbaru,
+        judul: 'Laporan inspeksi baru',
+        isi:
+            '${terbaru!['nama_barang'] ?? 'Unit'} dilaporkan ${terbaru['username'] ?? 'inspektor'}. '
+            '$jumlah laporan menunggu validasi.',
+        payload: 'laporan',
+      );
+    } catch (_) {
+      // Gagal memantau tidak boleh mengganggu layar; dicoba lagi di putaran berikutnya.
     }
   }
 
-  Future<void> _fetchRingkasanData() async {
+  Future<void> _initData() async {
+    final user = await Session.user();
     if (!mounted) return;
-    setState(() => _loadingRingkasan = true);
+    if (user == null) return _keLogin();
+    setState(() => _user = user);
+    if (user.isSupervisorUmum) _mulaiPantauLaporan();
+    await _muatRingkasan();
+  }
 
+  void _keLogin() => Navigator.pushReplacement(context, CupertinoPageRoute(builder: (_) => LoginPage()));
+
+  Future<void> _muatRingkasan() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final token = prefs.getString('access_token');
-
-      if (token == null) {
-        Navigator.pushReplacement(
-            context, MaterialPageRoute(builder: (_) => LoginPage()));
-        return;
-      }
-
-      final response = await http.get(
-        Uri.parse('${Env.baseUrl}/api/barang/ringkasan'),
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer $token',
-          'Accept': 'application/json',
-        },
-      );
-
+      final data = RingkasanDashboard.fromJson(await Api.get('barang/ringkasan'));
       if (!mounted) return;
-
-      if (response.statusCode == 200) {
-        final decoded = jsonDecode(response.body);
-        final ringkasan = RingkasanDashboard.fromJson(decoded);
-
-        final jenis = <String>[];
-        if (ringkasan.apar != null && ringkasan.apar!.total > 0) {
-          jenis.add('APAR');
+      setState(() {
+        _ringkasan = data;
+        _loadingRingkasan = false;
+        if ((data.apar?.total ?? 0) == 0 && (data.hydrant?.total ?? 0) > 0) {
+          _jenis = 'HYDRANT';
         }
-        if (ringkasan.hydrant != null && ringkasan.hydrant!.total > 0) {
-          jenis.add('HYDRANT');
-        }
-
-        setState(() {
-          _ringkasanData = ringkasan;
-          _jenisAlat = jenis;
-          if (_jenisAlat.isNotEmpty) _dropdownTerpilih ??= _jenisAlat.first;
-          _loadingRingkasan = false;
-        });
-      } else {
-        setState(() => _loadingRingkasan = false);
-      }
-    } catch (e) {
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      if (e.unauthenticated) return _keLogin();
+      setState(() => _loadingRingkasan = false);
+    } catch (_) {
       if (mounted) setState(() => _loadingRingkasan = false);
     }
   }
 
-  // ── Widget builders ───────────────────────────────────────────────────────
+  Future<void> _buka(Widget halaman) => Navigator.push(context, CupertinoPageRoute(builder: (_) => halaman));
 
-  Widget _buildRingkasanTotal() {
-    if (_loadingRingkasan) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: CircularProgressIndicator(
-            valueColor: AlwaysStoppedAnimation<Color>(Colors.blue.shade600),
+  // ── Beranda ───────────────────────────────────────────────────────────────
+
+  String get _sapaan {
+    final jam = DateTime.now().hour;
+    if (jam < 11) return 'Selamat pagi';
+    if (jam < 15) return 'Selamat siang';
+    if (jam < 18) return 'Selamat sore';
+    return 'Selamat malam';
+  }
+
+  Widget _buildBeranda() {
+    final r = _ringkasan;
+    return RefreshIndicator.adaptive(
+      onRefresh: _muatRingkasan,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(Ukuran.tepi, 8, Ukuran.tepi, 120),
+        children: [
+          _Header(sapaan: _sapaan, user: _user, onNotif: () => Navigator.pushNamed(context, '/notifikasi')),
+          const SizedBox(height: 20),
+          if (_loadingRingkasan)
+            const SizedBox(height: 220, child: Memuat())
+          else ...[
+            Muncul(child: _KartuStatus(ringkasan: r)),
+            if (_supervisorUmum) ...[
+              const SizedBox(height: 12),
+              Muncul(
+                urutan: 1,
+                child: _KartuPemeliharaan(
+                  ringkasan: r,
+                  onTap: () async {
+                    await _buka(const PemeliharaanPage());
+                    await _muatRingkasan();
+                  },
+                ),
+              ),
+            ],
+            const JudulBagian('Per Jenis Alat'),
+            Muncul(urutan: 1, child: _ringkasanJenis(r)),
+          ],
+          const JudulBagian('Aksi Cepat'),
+          Row(
+            children: [
+              for (final (i, aksi) in (_supervisorUmum ? _aksiSupervisorUmum() : _aksiInspektor()).indexed) ...[
+                if (i > 0) const SizedBox(width: 12),
+                Expanded(
+                  child: Muncul(urutan: 2 + i, child: aksi),
+                ),
+              ],
+            ],
           ),
-        ),
-      );
-    }
-
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-      children: [
-        StatCardLarge(
-          title: 'Total Alat',
-          value: _ringkasanData?.total.toString() ?? '0',
-          icon: Icons.storage,
-          startColor: Colors.deepPurple,
-          endColor: Colors.purple,
-        ),
-        StatCardLarge(
-          title: 'Kondisi Baik',
-          value: _ringkasanData?.baik.toString() ?? '0',
-          icon: Icons.check_circle_outline,
-          startColor: Colors.lightGreen,
-          endColor: Colors.green,
-        ),
-        StatCardLarge(
-          title: 'Perlu Perhatian',
-          value: _ringkasanData?.perluCek.toString() ?? '0',
-          icon: Icons.warning_amber,
-          startColor: Colors.deepOrange,
-          endColor: Colors.orange,
-        ),
-      ],
-    );
-  }
-
-  Widget _buildRingkasanJenisAlat() {
-    if (_loadingRingkasan) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    if (_dropdownTerpilih == null) return const SizedBox.shrink();
-
-    RingkasanJenis? data;
-    if (_dropdownTerpilih == 'APAR') {
-      data = _ringkasanData?.apar;
-    } else if (_dropdownTerpilih == 'HYDRANT') {
-      data = _ringkasanData?.hydrant;
-    }
-
-    if (data == null) return const Text('Tidak ada data untuk jenis ini');
-
-    return Row(
-      children: [
-        StatCardSmall(
-          title: 'Total',
-          value: data.total.toString(),
-          icon: Icons.fire_extinguisher,
-          startColor: Colors.red.shade400,
-          endColor: Colors.red.shade700,
-        ),
-        StatCardSmall(
-          title: 'Baik',
-          value: data.baik.toString(),
-          icon: Icons.check_circle,
-          startColor: Colors.green.shade400,
-          endColor: Colors.green.shade700,
-        ),
-        StatCardSmall(
-          title: 'Perlu Cek',
-          value: data.perluCek.toString(),
-          icon: Icons.warning_amber,
-          startColor: Colors.orange.shade400,
-          endColor: Colors.orange.shade700,
-        ),
-      ],
-    );
-  }
-
-  Widget _buildDropdownJenisAlat() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
-        color: Colors.white,
-        border: Border.all(color: Colors.grey.shade300, width: 1.5),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
+          const JudulBagian('Berita Terkini'),
+          const Muncul(
+            urutan: 5,
+            child: _KartuBerita(
+              kategori: 'Jadwal',
+              warna: Warna.aksen,
+              ikon: CupertinoIcons.speaker_2_fill,
+              judul: 'Pengecekan rutin akan dilakukan minggu ini',
+              ringkasan: 'Jadwal lengkap pengecekan akan diumumkan oleh supervisor.',
+              tanggal: '3 Jul 2026',
+            ),
+          ),
+          const SizedBox(height: 12),
+          const Muncul(
+            urutan: 6,
+            child: _KartuBerita(
+              kategori: 'SOP',
+              warna: Warna.hijau,
+              ikon: CupertinoIcons.doc_text_fill,
+              judul: 'Perubahan SOP penggunaan APAR',
+              ringkasan: 'Mulai bulan depan akan ada pelatihan khusus penggunaan alat.',
+              tanggal: '1 Jul 2026',
+            ),
           ),
         ],
       ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<String>(
-          value: _dropdownTerpilih,
-          isExpanded: true,
-          hint: Text('Pilih Jenis Alat',
-              style: TextStyle(color: Colors.grey[600])),
-          icon: Icon(Icons.keyboard_arrow_down_rounded,
-              color: Colors.blue.shade600),
-          items: _jenisAlat.map((value) {
-            return DropdownMenuItem(
-              value: value,
-              child: Text(value,
-                  style: TextStyle(
-                      fontWeight: FontWeight.w600, color: Colors.grey[800])),
-            );
-          }).toList(),
-          onChanged: (value) => setState(() => _dropdownTerpilih = value),
-        ),
-      ),
     );
   }
 
-  Widget _buildHalamanBeranda() {
-    return RefreshIndicator(
-      color: Colors.blue.shade600,
-      onRefresh: _fetchRingkasanData,
-      child: SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // ── Header selamat datang ──────────────────────────────────────
-            DashboardHeader(user: _currentUser),
-
-            Padding(
-              padding: const EdgeInsets.all(20.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // ── Ringkasan total ──────────────────────────────────────
-                  const SectionHeader(title: 'Ringkasan Status Alat'),
-                  const SizedBox(height: 20),
-                  _buildRingkasanTotal(),
-                  const SizedBox(height: 30),
-
-                  // ── Ringkasan per jenis ──────────────────────────────────
-                  if (_jenisAlat.isNotEmpty) ...[
-                    const SectionHeader(title: 'Berdasarkan Jenis Alat'),
-                    const SizedBox(height: 16),
-                    _buildDropdownJenisAlat(),
-                    const SizedBox(height: 16),
-                    if (_dropdownTerpilih != null) _buildRingkasanJenisAlat(),
-                    const SizedBox(height: 30),
-                  ],
-
-                  // ── Aksi cepat ───────────────────────────────────────────
-                  const SectionHeader(title: 'Aksi Cepat'),
-                  const SizedBox(height: 20),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: [
-                      QuickActionButton(
-                        icon: Icons.shopping_bag_outlined,
-                        label: 'Shop',
-                        color: Colors.blueGrey,
-                        onPressed: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                              builder: (_) => const ShopWebViewHalaman()),
-                        ),
-                      ),
-                      QuickActionButton(
-                        icon: Icons.menu_book_rounded,
-                        label: 'Modul',
-                        color: Colors.teal,
-                        onPressed: () => Navigator.push(context,
-                            MaterialPageRoute(builder: (_) => ModulHalaman())),
-                      ),
-                      QuickActionButton(
-                        icon: Icons.qr_code_scanner_rounded,
-                        label: 'Scan QR',
-                        color: Colors.indigo,
-                        onPressed: () => Navigator.push(context,
-                            MaterialPageRoute(builder: (_) => QrCodeHalaman())),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 30),
-
-                  // ── Berita terkini ───────────────────────────────────────
-                  const SectionHeader(title: 'Berita Terkini'),
-                  const SizedBox(height: 16),
-                  NewsCard(
-                    kategori: 'Jadwal',
-                    kategoriColor: const Color(0xFF2563EB),
-                    icon: Icons.campaign_rounded,
-                    judul: 'Pengecekan rutin akan dilakukan minggu ini',
-                    ringkasan:
-                        'Jadwal lengkap pengecekan akan diumumkan oleh supervisor.',
-                    tanggal: '3 Jul 2026',
-                  ),
-                  const SizedBox(height: 12),
-                  NewsCard(
-                    kategori: 'SOP',
-                    kategoriColor: const Color(0xFF16A34A),
-                    icon: Icons.article_rounded,
-                    judul: 'Perubahan SOP penggunaan APAR',
-                    ringkasan:
-                        'Mulai bulan depan akan ada pelatihan khusus penggunaan alat.',
-                    tanggal: '1 Jul 2026',
-                  ),
-                  const SizedBox(height: 20),
-                ],
+  Widget _ringkasanJenis(RingkasanDashboard? r) {
+    final data = _jenis == 'APAR' ? r?.apar : r?.hydrant;
+    return Column(
+      children: [
+        SizedBox(
+          width: double.infinity,
+          child: CupertinoSlidingSegmentedControl<String>(
+            groupValue: _jenis,
+            backgroundColor: Warna.isian,
+            padding: const EdgeInsets.all(3),
+            children: const {
+              'APAR': Padding(
+                padding: EdgeInsets.symmetric(vertical: 8),
+                child: Text('APAR', style: Teks.isi),
               ),
-            ),
-          ],
+              'HYDRANT': Padding(
+                padding: EdgeInsets.symmetric(vertical: 8),
+                child: Text('Hydrant', style: Teks.isi),
+              ),
+            },
+            onValueChanged: (v) => setState(() => _jenis = v!),
+          ),
         ),
-      ),
+        const SizedBox(height: 12),
+        GantiHalus(
+          child: Row(
+            key: ValueKey(_jenis),
+            children: [
+              Expanded(child: _MiniStat('Total', data?.total ?? 0, Warna.aksen, CupertinoIcons.cube_box_fill)),
+              const SizedBox(width: 12),
+              Expanded(child: _MiniStat('Baik', data?.baik ?? 0, Warna.hijau, CupertinoIcons.checkmark_seal_fill)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _MiniStat(
+                  'Perlu Cek',
+                  data?.perluCek ?? 0,
+                  Warna.oranye,
+                  CupertinoIcons.exclamationmark_triangle_fill,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
-  // ── Build ─────────────────────────────────────────────────────────────────
+  List<Widget> _aksiInspektor() => [
+    _AksiCepat(CupertinoIcons.qrcode_viewfinder, 'Scan QR', Warna.aksen, _scan),
+    _AksiCepat(CupertinoIcons.book_fill, 'Modul', Warna.teal, () => setState(() => _indeksTerpilih = 3)),
+    _AksiCepat(CupertinoIcons.bag_fill, 'Shop', Warna.ungu, () => _buka(const ShopWebViewHalaman())),
+  ];
+
+  List<Widget> _aksiSupervisorUmum() => [
+    _AksiCepat(CupertinoIcons.plus_app_fill, 'Tambah\nBarang', Warna.aksen, () async {
+      final berubah = await Navigator.push<bool>(context, CupertinoPageRoute(builder: (_) => const BarangFormPage()));
+      if (berubah == true) await _muatRingkasan();
+    }),
+    _AksiCepat(
+      CupertinoIcons.doc_checkmark_fill,
+      'Validasi\nLaporan',
+      Warna.hijau,
+      () => setState(() => _indeksTerpilih = 2),
+    ),
+    _AksiCepat(CupertinoIcons.person_2_fill, 'Akun\nInspektor', Warna.ungu, () => setState(() => _indeksTerpilih = 3)),
+  ];
+
+  Future<void> _scan() async {
+    final hasil = await Navigator.push(context, CupertinoPageRoute(builder: (_) => QrCodeHalaman()));
+    if (hasil == 'refresh') {
+      await _muatRingkasan();
+      setState(() => _indeksTerpilih = 0);
+    }
+  }
+
+  // ── Shell ─────────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
-    if (_loadingUser) {
-      return Scaffold(
-        body: Center(
-          child: CircularProgressIndicator(
-            valueColor: AlwaysStoppedAnimation<Color>(Colors.blue.shade600),
-          ),
-        ),
-      );
-    }
+    if (_user == null) return const Scaffold(body: Memuat());
 
     return Scaffold(
-      backgroundColor: Colors.grey[50],
-      appBar: _indeksTerpilih == 4 || _indeksTerpilih == 1
-          ? null
-          : _buildAppBar(),
-      body: _buildBody(),
-      bottomNavigationBar: _buildBottomNavBar(),
-    );
-  }
-
-  PreferredSizeWidget _buildAppBar() {
-    return AppBar(
-      automaticallyImplyLeading: false,
-      elevation: 0,
-      backgroundColor: Colors.white,
-      title: Text(
-        'APK Tracker',
-        style: TextStyle(
-          color: Colors.blue.shade800,
-          fontWeight: FontWeight.bold,
-          fontSize: 22,
+      extendBody: true,
+      body: SafeArea(
+        bottom: false,
+        child: GantiHalus(
+          child: KeyedSubtree(key: ValueKey(_indeksTerpilih), child: _buildBody()),
         ),
       ),
-      actions: [
-        Stack(
-          children: [
-            Container(
-              margin: const EdgeInsets.only(right: 8),
-              decoration: BoxDecoration(
-                color: Colors.blue.shade50,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: IconButton(
-                icon: Icon(Icons.notifications_outlined,
-                    color: Colors.blue.shade800, size: 26),
-                onPressed: () {
-                  Navigator.pushNamed(context, '/notifikasi').then((_) {
-                    setState(() => _adaNotifBaru = false);
-                  });
-                },
-              ),
-            ),
-            if (_adaNotifBaru)
-              Positioned(
-                right: 14,
-                top: 14,
-                child: Container(
-                  width: 10,
-                  height: 10,
-                  decoration: BoxDecoration(
-                    color: Colors.red,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 2),
-                  ),
-                ),
-              ),
+      bottomNavigationBar: NavKaca(
+        aktif: _indeksTerpilih,
+        onTap: _onNavTap,
+        item: [
+          const ItemNav(CupertinoIcons.house, CupertinoIcons.house_fill, 'Beranda'),
+          const ItemNav(CupertinoIcons.cube_box, CupertinoIcons.cube_box_fill, 'Inventaris'),
+          if (_supervisorUmum) ...[
+            ItemNav(CupertinoIcons.doc_text, CupertinoIcons.doc_text_fill, 'Laporan', badge: _laporanMenunggu),
+            const ItemNav(CupertinoIcons.person_2, CupertinoIcons.person_2_fill, 'Inspektor'),
+          ] else ...const [
+            ItemNav(CupertinoIcons.qrcode_viewfinder, CupertinoIcons.qrcode_viewfinder, 'Scan'),
+            ItemNav(CupertinoIcons.book, CupertinoIcons.book_fill, 'Modul'),
           ],
-        ),
-      ],
+          const ItemNav(CupertinoIcons.person_crop_circle, CupertinoIcons.person_crop_circle_fill, 'Profil'),
+        ],
+      ),
     );
   }
 
   Widget _buildBody() {
     switch (_indeksTerpilih) {
       case 0:
-        return _buildHalamanBeranda();
+        return _buildBeranda();
       case 1:
-        return InventoryPage();
+        return const InventoryPage();
+      case 2 when _supervisorUmum:
+        return LaporanPage(onBerubah: _cekLaporan);
+      case 3 when _supervisorUmum:
+        return const InspektorPage();
+      case 3:
+        return const ModulHalaman();
       case 4:
-        return KelolaAkunPage();
+        return const KelolaAkunPage();
       default:
-        return const Center(child: Text('Halaman belum tersedia'));
+        return const SizedBox.shrink();
     }
-  }
-
-  Widget _buildBottomNavBar() {
-    return Container(
-      decoration: BoxDecoration(
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.1),
-            blurRadius: 10,
-            offset: const Offset(0, -2),
-          ),
-        ],
-      ),
-      child: BottomNavigationBar(
-        items: const <BottomNavigationBarItem>[
-          BottomNavigationBarItem(
-              icon: Icon(Icons.home_rounded), label: 'Beranda'),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.inventory_2_rounded), label: 'Inventory'),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.qr_code_scanner_rounded), label: 'Scan'),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.apps_rounded), label: 'Modul'),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.person_rounded), label: 'Profil'),
-        ],
-        currentIndex: _indeksTerpilih,
-        selectedItemColor: Colors.blue.shade700,
-        unselectedItemColor: Colors.grey.shade400,
-        selectedLabelStyle:
-            const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
-        unselectedLabelStyle: const TextStyle(fontSize: 11),
-        type: BottomNavigationBarType.fixed,
-        backgroundColor: Colors.white,
-        elevation: 0,
-        onTap: _onNavTap,
-      ),
-    );
   }
 
   Future<void> _onNavTap(int index) async {
-    if (index == 2) {
-      final result = await Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => QrCodeHalaman()),
-      );
-      if (result == 'refresh') {
-        await _fetchRingkasanData();
-        setState(() => _indeksTerpilih = 0);
-      }
-    } else if (index == 3) {
-      Navigator.push(
-          context, MaterialPageRoute(builder: (_) => ModulHalaman()));
-    } else {
-      setState(() => _indeksTerpilih = index);
-    }
+    if (!_supervisorUmum && index == 2) return _scan();
+    if (index == 0 && _indeksTerpilih != 0) _muatRingkasan();
+    setState(() => _indeksTerpilih = index);
   }
+}
+
+// ── Komponen Beranda ────────────────────────────────────────────────────────
+
+class _Header extends StatelessWidget {
+  final String sapaan;
+  final User? user;
+  final VoidCallback onNotif;
+
+  const _Header({required this.sapaan, required this.user, required this.onNotif});
+
+  @override
+  Widget build(BuildContext context) {
+    final perusahaan = user?.perusahaan?.namaInstansi ?? 'PT Tunas Siak Anugrah';
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(sapaan.toUpperCase(), style: Teks.label),
+              const SizedBox(height: 4),
+              Text(user?.username ?? '-', style: Teks.judulBesar, maxLines: 1, overflow: TextOverflow.ellipsis),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(color: Warna.aksenLembut, borderRadius: BorderRadius.circular(20)),
+                    child: Text(
+                      user?.roleLabel ?? 'Inspektor',
+                      style: Teks.keterangan.copyWith(color: Warna.aksen, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(perusahaan, style: Teks.keterangan, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        Tekan(
+          onTap: onNotif,
+          child: Container(
+            width: 46,
+            height: 46,
+            decoration: const BoxDecoration(color: Warna.kartu, shape: BoxShape.circle, boxShadow: bayanganKartu),
+            child: const Icon(CupertinoIcons.bell, color: Warna.teks, size: 22),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Kartu status utama: total alat, bar proporsi kondisi, dan legenda.
+class _KartuStatus extends StatelessWidget {
+  final RingkasanDashboard? ringkasan;
+
+  const _KartuStatus({required this.ringkasan});
+
+  @override
+  Widget build(BuildContext context) {
+    final total = ringkasan?.total ?? 0;
+    final baik = ringkasan?.baik ?? 0;
+    final cek = ringkasan?.perluCek ?? 0;
+    final rasio = total == 0 ? 0.0 : baik / total;
+
+    return KartuIos(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const IkonKotak(CupertinoIcons.flame_fill, warna: Warna.merah, ukuran: 40),
+              const SizedBox(width: 12),
+              const Expanded(child: Text('Status Alat', style: Teks.subjudul)),
+              Text(total == 0 ? '—' : '${(rasio * 100).round()}% siap', style: Teks.keterangan),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              AngkaNaik(total, gaya: Teks.angka.copyWith(fontSize: 48)),
+              const SizedBox(width: 8),
+              const Padding(
+                padding: EdgeInsets.only(bottom: 6),
+                child: Text('alat terdaftar', style: Teks.keterangan),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: Container(
+              height: 10,
+              color: total == 0 ? Warna.isian : Warna.lembut(Warna.oranye),
+              alignment: Alignment.centerLeft,
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: rasio),
+                duration: const Duration(milliseconds: 1100),
+                curve: Curves.easeOutCubic,
+                builder: (_, v, __) => FractionallySizedBox(
+                  widthFactor: v,
+                  child: Container(
+                    decoration: BoxDecoration(color: Warna.hijau, borderRadius: BorderRadius.circular(8)),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              _Legenda(Warna.hijau, 'Kondisi baik', baik),
+              const SizedBox(width: 20),
+              _Legenda(Warna.oranye, 'Perlu perhatian', cek),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Ringkasan pemeliharaan untuk supervisor umum; membuka daftar tiket.
+class _KartuPemeliharaan extends StatelessWidget {
+  final RingkasanDashboard? ringkasan;
+  final VoidCallback onTap;
+
+  const _KartuPemeliharaan({required this.ringkasan, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final diajukan = ringkasan?.perluDiajukan ?? 0;
+    final menungguTsa = (ringkasan?.perluTindakan ?? 0) - diajukan;
+    final dipelihara = ringkasan?.dalamPemeliharaan ?? 0;
+    final konfirmasi = ringkasan?.menungguKonfirmasi ?? 0;
+    final keterangan = diajukan + menungguTsa + dipelihara == 0
+        ? 'Tidak ada unit yang sedang dipelihara'
+        : [
+            if (diajukan > 0) '$diajukan perlu diajukan',
+            if (menungguTsa > 0) '$menungguTsa menunggu TSA',
+            if (dipelihara > 0) '$dipelihara sedang dikerjakan',
+          ].join(' · ');
+    return KartuIos(
+      onTap: onTap,
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        children: [
+          const IkonKotak(CupertinoIcons.wrench_fill, warna: Warna.ungu, ukuran: 44),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Pemeliharaan', style: Teks.subjudul),
+                const SizedBox(height: 2),
+                Text(keterangan, style: Teks.keterangan, maxLines: 1, overflow: TextOverflow.ellipsis),
+              ],
+            ),
+          ),
+          if (konfirmasi > 0)
+            Container(
+              margin: const EdgeInsets.only(right: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(color: Warna.aksen, borderRadius: BorderRadius.circular(20)),
+              child: Text(
+                '$konfirmasi perlu konfirmasi',
+                style: Teks.keterangan.copyWith(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12),
+              ),
+            ),
+          const Icon(CupertinoIcons.chevron_right, size: 18, color: Warna.teksTersier),
+        ],
+      ),
+    );
+  }
+}
+
+class _Legenda extends StatelessWidget {
+  final Color warna;
+  final String label;
+  final int nilai;
+
+  const _Legenda(this.warna, this.label, this.nilai);
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Container(
+        width: 8,
+        height: 8,
+        decoration: BoxDecoration(color: warna, shape: BoxShape.circle),
+      ),
+      const SizedBox(width: 6),
+      Text('$label ', style: Teks.keterangan),
+      Text(
+        '$nilai',
+        style: Teks.keterangan.copyWith(color: Warna.teks, fontWeight: FontWeight.w700),
+      ),
+    ],
+  );
+}
+
+class _MiniStat extends StatelessWidget {
+  final String label;
+  final int nilai;
+  final Color warna;
+  final IconData ikon;
+
+  const _MiniStat(this.label, this.nilai, this.warna, this.ikon);
+
+  @override
+  Widget build(BuildContext context) => KartuIos(
+    padding: const EdgeInsets.all(14),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(ikon, color: warna, size: 20),
+        const SizedBox(height: 10),
+        AngkaNaik(nilai, gaya: Teks.angka.copyWith(fontSize: 26)),
+        const SizedBox(height: 2),
+        Text(label, style: Teks.keterangan),
+      ],
+    ),
+  );
+}
+
+class _AksiCepat extends StatelessWidget {
+  final IconData ikon;
+  final String label;
+  final Color warna;
+  final VoidCallback onTap;
+
+  const _AksiCepat(this.ikon, this.label, this.warna, this.onTap);
+
+  @override
+  Widget build(BuildContext context) => KartuIos(
+    onTap: onTap,
+    padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
+    child: Column(
+      children: [
+        Container(
+          width: 52,
+          height: 52,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [warna.withValues(alpha: 0.85), warna],
+            ),
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [BoxShadow(color: warna.withValues(alpha: 0.35), blurRadius: 12, offset: const Offset(0, 6))],
+          ),
+          child: Icon(ikon, color: Colors.white, size: 26),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          label,
+          textAlign: TextAlign.center,
+          maxLines: 2,
+          style: Teks.keterangan.copyWith(color: Warna.teks, fontWeight: FontWeight.w700, height: 1.2),
+        ),
+      ],
+    ),
+  );
+}
+
+class _KartuBerita extends StatelessWidget {
+  final String kategori;
+  final Color warna;
+  final IconData ikon;
+  final String judul;
+  final String ringkasan;
+  final String tanggal;
+
+  const _KartuBerita({
+    required this.kategori,
+    required this.warna,
+    required this.ikon,
+    required this.judul,
+    required this.ringkasan,
+    required this.tanggal,
+  });
+
+  @override
+  Widget build(BuildContext context) => KartuIos(
+    onTap: () {},
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        IkonKotak(ikon, warna: warna),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('${kategori.toUpperCase()} · $tanggal', style: Teks.label.copyWith(color: warna)),
+              const SizedBox(height: 4),
+              Text(judul, style: Teks.isi.copyWith(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 4),
+              Text(ringkasan, style: Teks.keterangan),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
 }
